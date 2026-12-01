@@ -1,0 +1,6 @@
+# yaml-language-server: $schema=https://a-line.cloud/schemas/iac/v1.json
+version: 1
+name: daily-quest
+display_name: Daily Quest
+cluster: germany
+isolated: true

@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=https://a-line.cloud/schemas/iac/v1.json
+version: 1
+source:
+  template: postgres
+  version: "18"
+instances: 1
+databases:
+  daily_quest:
+    roles:
+      app:
+        owner: true
+        set_role: daily_quest_app
+        # Direct, not through PgBouncer: sqlx migrations hold a session advisory lock.
+        connection: direct
+        connection_limit: 60
+backup:
+  enabled: true
+  schedule: "0 3 * * *"
+  retention_days: 14

@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=https://a-line.cloud/schemas/iac/v1.json
+version: 1
+source:
+  git:
+    repo: Arthurdw/Solo-Leveling
+    branch: main
+    context: .
+    dockerfile: Dockerfile
+triggers:
+  on: push
+port: 8080
+health_path: /healthz
+autoscaling:
+  min: 2
+  max: 3
+  triggers:
+    - type: cpu
+      target_utilization: 70
+pod:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+deploy:
+  strategy: rolling
+  max_surge: 1
+  max_unavailable: 0
+  rollback_on_failure: true
+domains:
+  - generated: site
+http:
+  https_redirect: true
+  hsts: true
+  hsts_max_age: 31536000
+  csrf_mode: enforce
+  compression: false # the server compresses itself
+env:
+  DATABASE_URL:
+    from: app/postgres
+    lease: daily_quest/app
+    output: url
+  # The passkey relying party is the host of the first origin. Changing it
+  # later (a custom domain) invalidates every registered passkey.
+  RP_ORIGIN:
+    from: app/web
+    output: hostname
+    format: "https://{}"
+  COOKIE_SECURE: "true"
+  TRUST_PROXY: "true"
+  RUST_LOG: info,sqlx=warn
+connections:
+  - to: postgres
+    ports:
+      - port: 5432
+        protocol: tcp
