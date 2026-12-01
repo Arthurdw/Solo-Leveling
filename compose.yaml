@@ -1,0 +1,13 @@
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: dq
+      POSTGRES_PASSWORD: dq
+      POSTGRES_DB: dq
+    ports:
+      - "127.0.0.1:5442:5432"
+    volumes:
+      - dq-pg:/var/lib/postgresql
+volumes:
+  dq-pg:

@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "src/index.css"
+        ],
+        "createdAt": "2026-12-01T13:33:34.834Z",
+        "reason": "tier-ink: animated tier-name ink for top tiers only, the milestone 'crazy effect' the user asked for in this session"
+      }
+    ]
+  }
+}

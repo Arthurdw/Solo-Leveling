@@ -1,0 +1,14 @@
+[workspace]
+resolver = "3"
+members = ["crates/domain", "crates/server"]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+license = "MIT"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+jiff = { version = "0.2", features = ["serde"] }
+uuid = { version = "1", features = ["v4", "v7", "serde"] }

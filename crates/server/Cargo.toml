@@ -1,0 +1,40 @@
+[package]
+name = "server"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "daily-quest"
+path = "src/main.rs"
+
+[dependencies]
+domain = { path = "../domain" }
+serde.workspace = true
+serde_json.workspace = true
+jiff.workspace = true
+uuid.workspace = true
+axum = { version = "0.8.9", features = ["macros"] }
+rovo = { version = "0.4.18", features = ["scalar"] }
+schemars = { version = "0.9", features = ["uuid1"] }
+session-guard = { version = "0.4.2", features = ["axum", "aide", "postgres"] }
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "time", "json", "macros", "migrate"] }
+time = "0.3"
+tokio = { version = "1", features = ["full"] }
+tower = "0.5"
+tower-http = { version = "0.6", features = ["trace", "compression-gzip", "set-header"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+webauthn-rs = { version = "0.5.5", features = ["conditional-ui", "danger-allow-state-serialisation"] }
+sad-web-push = "0.12"
+rust-embed = { version = "8", features = ["mime-guess"] }
+mime_guess = "2"
+anyhow = "1"
+thiserror = "2"
+rand = "0.9"
+base64 = "0.22"
+url = "2"
+governor = "0.10"
+dotenvy = "0.15"
+sha2 = "0.10"
+hex = "0.4"
