@@ -59,8 +59,7 @@ pub fn evaluate(
     last_change: Option<Date>,
 ) -> Decision {
     let Some(latest) = history.last() else { return Decision::Hold };
-    let at_tier: Vec<&DayRecord> =
-        history.iter().rev().take_while(|d| d.tier == current_tier).collect(); // newest first
+    let at_tier: Vec<&DayRecord> = history.iter().rev().take_while(|d| d.tier == current_tier).collect(); // newest first
     let since_change = last_change.map(|c| (latest.date - c).get_days()).unwrap_or(i32::MAX);
     let sets_ok = |d: &DayRecord| match (objective.is_reps(), d.median_set) {
         (false, _) => true,
@@ -81,10 +80,7 @@ pub fn evaluate(
             };
         }
         if hard_streak == 2 && history.len() >= 2 {
-            return Decision::SuggestDown {
-                to_tier: current_tier - 1,
-                reason: "Rated hard two days in a row".into(),
-            };
+            return Decision::SuggestDown { to_tier: current_tier - 1, reason: "Rated hard two days in a row".into() };
         }
     }
 
@@ -148,7 +144,8 @@ mod tests {
 
     #[test]
     fn promotes_after_three_good_days() {
-        let h = vec![rec(1, 6, true, 10.0, None), rec(2, 6, true, 10.0, Some(Feedback::Good)), rec(3, 6, true, 10.0, None)];
+        let h =
+            vec![rec(1, 6, true, 10.0, None), rec(2, 6, true, 10.0, Some(Feedback::Good)), rec(3, 6, true, 10.0, None)];
         assert_eq!(evaluate(Objective::Pushups, 6, &h, Some(date(2026, 11, 30))), Decision::Promote);
         assert_eq!(evaluate(Objective::Pushups, 6, &h[..2], Some(date(2026, 11, 30))), Decision::Hold);
     }
@@ -173,7 +170,14 @@ mod tests {
 
     #[test]
     fn run_needs_five_of_seven() {
-        let mk = |d: i8, c: bool| DayRecord { date: date(2026, 12, d), tier: 3, value: 2500, completed: c, median_set: None, feedback: None };
+        let mk = |d: i8, c: bool| DayRecord {
+            date: date(2026, 12, d),
+            tier: 3,
+            value: 2500,
+            completed: c,
+            median_set: None,
+            feedback: None,
+        };
         let h: Vec<_> = (1..=7).map(|d| mk(d, d != 2 && d != 5)).collect();
         assert_eq!(evaluate(Objective::Run, 3, &h, Some(date(2026, 11, 30))), Decision::Promote);
         assert_eq!(evaluate(Objective::Run, 3, &h, Some(date(2026, 12, 3))), Decision::Hold);

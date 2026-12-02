@@ -10,8 +10,8 @@ use uuid::Uuid;
 
 use crate::{
     engine,
-    quests::Suggestion,
     error::{ApiError, ApiResult},
+    quests::Suggestion,
     state::AppState,
     util::{clean_name, fmt_date, fmt_ts, now, parse_date},
 };
@@ -102,7 +102,10 @@ fn parse_objective(s: &str) -> ApiResult<Objective> {
 
 async fn items(conn: &mut PgConnection, uid: Uuid) -> ApiResult<Vec<ProgressionItem>> {
     let disabled: Vec<(String,)> =
-        sqlx::query_as("SELECT objective FROM objective_toggles WHERE user_id = $1 AND disabled").bind(uid).fetch_all(&mut *conn).await?;
+        sqlx::query_as("SELECT objective FROM objective_toggles WHERE user_id = $1 AND disabled")
+            .bind(uid)
+            .fetch_all(&mut *conn)
+            .await?;
     let suggestions: Vec<(String, i16, i16, String)> =
         sqlx::query_as("SELECT objective, from_tier, to_tier, reason FROM tier_suggestions WHERE user_id = $1")
             .bind(uid)
@@ -125,15 +128,15 @@ async fn items(conn: &mut PgConnection, uid: Uuid) -> ApiResult<Vec<ProgressionI
             ladder: o.ladder().to_vec(),
             last_changed_on: changed.map(fmt_date),
             disabled: disabled.iter().any(|(d,)| d == o.as_str()),
-            suggestion: suggestions.iter().find(|(s, ..)| s == o.as_str()).map(|(objective, from_tier, to_tier, reason)| {
-                Suggestion {
+            suggestion: suggestions.iter().find(|(s, ..)| s == o.as_str()).map(
+                |(objective, from_tier, to_tier, reason)| Suggestion {
                     objective: objective.clone(),
                     direction: "down".into(),
                     from_tier: *from_tier,
                     to_tier: *to_tier,
                     reason: reason.clone(),
-                }
-            }),
+                },
+            ),
         });
     }
     Ok(out)
@@ -148,14 +151,16 @@ async fn item(conn: &mut PgConnection, uid: Uuid, o: Objective) -> ApiResult<Pro
 async fn set_tier(conn: &mut PgConnection, uid: Uuid, o: Objective, tier: usize, reason: &str) -> ApiResult<()> {
     let ctx = engine::load_ctx(conn, uid).await?;
     let today = ctx.today(now());
-    sqlx::query("INSERT INTO objective_tiers (user_id, objective, tier, changed_on, reason) VALUES ($1, $2, $3, $4, $5)")
-        .bind(uid)
-        .bind(o.as_str())
-        .bind(tier as i16)
-        .bind(today)
-        .bind(reason)
-        .execute(&mut *conn)
-        .await?;
+    sqlx::query(
+        "INSERT INTO objective_tiers (user_id, objective, tier, changed_on, reason) VALUES ($1, $2, $3, $4, $5)",
+    )
+    .bind(uid)
+    .bind(o.as_str())
+    .bind(tier as i16)
+    .bind(today)
+    .bind(reason)
+    .execute(&mut *conn)
+    .await?;
     sqlx::query("DELETE FROM tier_suggestions WHERE user_id = $1 AND objective = $2")
         .bind(uid)
         .bind(o.as_str())
@@ -177,7 +182,10 @@ async fn lock(conn: &mut PgConnection, uid: Uuid) -> ApiResult<()> {
 ///
 /// @tag progression
 #[rovo]
-pub async fn get_progression(State(s): State<AppState>, auth: AuthSession<Uuid>) -> ApiResult<Json<Vec<ProgressionItem>>> {
+pub async fn get_progression(
+    State(s): State<AppState>,
+    auth: AuthSession<Uuid>,
+) -> ApiResult<Json<Vec<ProgressionItem>>> {
     let mut conn = s.db.acquire().await?;
     Ok(Json(items(&mut conn, auth.subject).await?))
 }
@@ -266,7 +274,8 @@ pub async fn post_assessment(
     auth: AuthSession<Uuid>,
     Json(b): Json<AssessmentInput>,
 ) -> ApiResult<Json<AssessmentResult>> {
-    let o = Objective::parse(&b.objective).ok_or_else(|| ApiError::bad_request("unknown_objective", "Unknown objective."))?;
+    let o = Objective::parse(&b.objective)
+        .ok_or_else(|| ApiError::bad_request("unknown_objective", "Unknown objective."))?;
     let limit = if o.is_reps() { 1000 } else { 100_000 };
     if b.max_value == 0 || b.max_value > limit {
         return Err(ApiError::bad_request("invalid_value", format!("max_value must be 1 to {limit}")));
@@ -307,11 +316,13 @@ pub async fn put_disabled(
     let mut tx = s.db.begin().await?;
     lock(&mut tx, uid).await?;
     if b.disabled {
-        let (n,): (i64,) = sqlx::query_as("SELECT count(*) FROM objective_toggles WHERE user_id = $1 AND disabled AND objective <> $2")
-            .bind(uid)
-            .bind(o.as_str())
-            .fetch_one(&mut *tx)
-            .await?;
+        let (n,): (i64,) = sqlx::query_as(
+            "SELECT count(*) FROM objective_toggles WHERE user_id = $1 AND disabled AND objective <> $2",
+        )
+        .bind(uid)
+        .bind(o.as_str())
+        .fetch_one(&mut *tx)
+        .await?;
         if n >= 3 {
             return Err(ApiError::conflict("last_objective", "At least one objective has to stay on."));
         }
@@ -346,7 +357,13 @@ struct PauseRow {
 
 impl From<PauseRow> for Pause {
     fn from(p: PauseRow) -> Self {
-        Pause { id: p.id, from: fmt_date(p.from_date), to: fmt_date(p.to_date), reason: p.reason, created_at: fmt_ts(p.created_at) }
+        Pause {
+            id: p.id,
+            from: fmt_date(p.from_date),
+            to: fmt_date(p.to_date),
+            reason: p.reason,
+            created_at: fmt_ts(p.created_at),
+        }
     }
 }
 
@@ -371,11 +388,12 @@ async fn apply_pause_today(conn: &mut PgConnection, uid: Uuid) -> ApiResult<()> 
 /// @tag progression
 #[rovo]
 pub async fn list_pauses(State(s): State<AppState>, auth: AuthSession<Uuid>) -> ApiResult<Json<Vec<Pause>>> {
-    let rows: Vec<PauseRow> =
-        sqlx::query_as("SELECT id, from_date, to_date, reason, created_at FROM pauses WHERE user_id = $1 ORDER BY from_date DESC")
-            .bind(auth.subject)
-            .fetch_all(&s.db)
-            .await?;
+    let rows: Vec<PauseRow> = sqlx::query_as(
+        "SELECT id, from_date, to_date, reason, created_at FROM pauses WHERE user_id = $1 ORDER BY from_date DESC",
+    )
+    .bind(auth.subject)
+    .fetch_all(&s.db)
+    .await?;
     Ok(Json(rows.into_iter().map(Pause::from).collect()))
 }
 
@@ -442,7 +460,11 @@ pub async fn create_pause(
 ///
 /// @tag progression
 #[rovo]
-pub async fn delete_pause(State(s): State<AppState>, auth: AuthSession<Uuid>, Path(id): Path<Uuid>) -> ApiResult<StatusCode> {
+pub async fn delete_pause(
+    State(s): State<AppState>,
+    auth: AuthSession<Uuid>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<StatusCode> {
     let uid = auth.subject;
     let mut tx = s.db.begin().await?;
     lock(&mut tx, uid).await?;

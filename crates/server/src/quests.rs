@@ -249,11 +249,13 @@ fn task(slug: &str, target: i32, done: u32) -> Option<TaskState> {
 }
 
 async fn today_row(conn: &mut PgConnection, user_id: Uuid) -> ApiResult<DayRow> {
-    sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {DAY_COLUMNS} FROM quest_days WHERE user_id = $1 ORDER BY date DESC LIMIT 1")))
-        .bind(user_id)
-        .fetch_optional(conn)
-        .await?
-        .ok_or_else(|| ApiError::conflict("not_onboarded", "Finish onboarding first."))
+    sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT {DAY_COLUMNS} FROM quest_days WHERE user_id = $1 ORDER BY date DESC LIMIT 1"
+    )))
+    .bind(user_id)
+    .fetch_optional(conn)
+    .await?
+    .ok_or_else(|| ApiError::conflict("not_onboarded", "Finish onboarding first."))
 }
 
 fn is_editable(ctx: &UserCtx, row: &DayRow, today: Date, at: OffsetDateTime) -> bool {
@@ -308,10 +310,11 @@ pub async fn build_quest_day(conn: &mut PgConnection, ctx: &UserCtx, row: &DayRo
             })
         })
         .collect();
-    let (xp, rest_tokens, streak): (i64, i32, i32) = sqlx::query_as("SELECT xp, rest_tokens, streak_current FROM player WHERE user_id = $1")
-        .bind(uid)
-        .fetch_one(&mut *conn)
-        .await?;
+    let (xp, rest_tokens, streak): (i64, i32, i32) =
+        sqlx::query_as("SELECT xp, rest_tokens, streak_current FROM player WHERE user_id = $1")
+            .bind(uid)
+            .fetch_one(&mut *conn)
+            .await?;
     let level = player::level_for(xp.max(0) as u64).level;
     let xp_preview = if row.finalized_at.is_some() {
         i64::from(row.xp_awarded)
@@ -383,7 +386,13 @@ pub async fn build_quest_day(conn: &mut PgConnection, ctx: &UserCtx, row: &DayRo
             .collect(),
         events: events
             .into_iter()
-            .map(|(id, kind, title, body, created_at)| SystemEvent { id, kind, title, body, created_at: fmt_ts(created_at) })
+            .map(|(id, kind, title, body, created_at)| SystemEvent {
+                id,
+                kind,
+                title,
+                body,
+                created_at: fmt_ts(created_at),
+            })
             .collect(),
     })
 }
@@ -423,7 +432,11 @@ pub async fn get_today(State(s): State<AppState>, auth: AuthSession<Uuid>) -> Ap
 ///
 /// @tag quest
 #[rovo]
-pub async fn by_date(State(s): State<AppState>, auth: AuthSession<Uuid>, Path(date): Path<String>) -> ApiResult<Json<QuestDay>> {
+pub async fn by_date(
+    State(s): State<AppState>,
+    auth: AuthSession<Uuid>,
+    Path(date): Path<String>,
+) -> ApiResult<Json<QuestDay>> {
     Ok(Json(render(&s.db, auth.subject, Some(parse_date(&date)?)).await?))
 }
 
@@ -524,8 +537,10 @@ pub async fn put_log(
     let ctx = engine::load_ctx(&mut tx, uid).await?;
     let today = today_row(&mut tx, uid).await?;
 
-    let existing: Option<(Uuid, Date)> =
-        sqlx::query_as("SELECT user_id, quest_date FROM log_entries WHERE id = $1").bind(id).fetch_optional(&mut *tx).await?;
+    let existing: Option<(Uuid, Date)> = sqlx::query_as("SELECT user_id, quest_date FROM log_entries WHERE id = $1")
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?;
     let date = match (&existing, &b.quest_date) {
         (Some((owner, _)), _) if *owner != uid => {
             return Err(ApiError::conflict("id_taken", "This entry id is already used."));
@@ -557,7 +572,10 @@ pub async fn put_log(
         "challenge" | "penalty" => {
             let slug = if b.kind == "challenge" { &row.challenge_slug } else { &row.penalty_slug };
             if slug.as_deref() != Some(b.target_ref.as_str()) {
-                return Err(ApiError::bad_request("invalid_target", format!("No {} {:?} on that day.", b.kind, b.target_ref)));
+                return Err(ApiError::bad_request(
+                    "invalid_target",
+                    format!("No {} {:?} on that day.", b.kind, b.target_ref),
+                ));
             }
             challenge::by_slug(&b.target_ref).map_or("reps", |c| c.kind.unit())
         }
@@ -570,7 +588,10 @@ pub async fn put_log(
         _ => return Err(ApiError::bad_request("invalid_kind", "kind must be objective, challenge, penalty or extra")),
     };
     if b.amount < 0 || b.amount > amount_limit(&b.kind, unit) {
-        return Err(ApiError::bad_request("invalid_amount", format!("amount must be 0 to {}", amount_limit(&b.kind, unit))));
+        return Err(ApiError::bad_request(
+            "invalid_amount",
+            format!("amount must be 0 to {}", amount_limit(&b.kind, unit)),
+        ));
     }
 
     let occurred_at = parse_ts(&b.occurred_at)?.min(at);
@@ -579,7 +600,12 @@ pub async fn put_log(
     let (started_at, ended_at) = match (started_at, ended_at) {
         (Some(s), Some(e)) if e > s && (e - s).whole_hours() <= 6 => (Some(s), Some(e)),
         (None, None) => (None, None),
-        _ => return Err(ApiError::bad_request("invalid_timing", "started_at and ended_at go together, with ended_at later.")),
+        _ => {
+            return Err(ApiError::bad_request(
+                "invalid_timing",
+                "started_at and ended_at go together, with ended_at later.",
+            ));
+        }
     };
     let rep_offsets = match b.rep_offsets_ms {
         Some(v) if v.len() > 1000 || v.iter().any(|x| *x < 0) => {
@@ -620,12 +646,24 @@ pub async fn put_log(
 
     let done_after = engine::day_done(&mut tx, uid, row.date).await?;
     if !was_complete && engine::day_complete(&row, &done_after) && row.status == "open" {
-        engine::event(&mut tx, uid, "quest_complete", "Daily quest complete", "All of today's objectives are done. Rewards come at the reset.")
-            .await?;
+        engine::event(
+            &mut tx,
+            uid,
+            "quest_complete",
+            "Daily quest complete",
+            "All of today's objectives are done. Rewards come at the reset.",
+        )
+        .await?;
     }
     if !was_ultra && engine::ultra_met(&row, &done_after) && row.status == "open" {
-        engine::event(&mut tx, uid, "quest_complete", "Ultra quest complete", "Every objective hit its doubled target. Double XP comes at the reset.")
-            .await?;
+        engine::event(
+            &mut tx,
+            uid,
+            "quest_complete",
+            "Ultra quest complete",
+            "Every objective hit its doubled target. Double XP comes at the reset.",
+        )
+        .await?;
     }
     let qd = build_quest_day(&mut tx, &ctx, &row, today.date).await?;
     tx.commit().await?;
@@ -642,7 +680,11 @@ pub async fn put_log(
 ///
 /// @tag quest
 #[rovo]
-pub async fn delete_log(State(s): State<AppState>, auth: AuthSession<Uuid>, Path(id): Path<Uuid>) -> ApiResult<Json<QuestDay>> {
+pub async fn delete_log(
+    State(s): State<AppState>,
+    auth: AuthSession<Uuid>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<QuestDay>> {
     let uid = auth.subject;
     let at = now();
     engine::sync_user(&s.db, uid, at).await?;
@@ -656,11 +698,16 @@ pub async fn delete_log(State(s): State<AppState>, auth: AuthSession<Uuid>, Path
         .fetch_optional(&mut *tx)
         .await?
         .ok_or_else(|| ApiError::not_found("not_found", "Entry not found."))?;
-    let row = engine::load_day(&mut tx, uid, date).await?.ok_or_else(|| ApiError::not_found("not_found", "Entry not found."))?;
+    let row = engine::load_day(&mut tx, uid, date)
+        .await?
+        .ok_or_else(|| ApiError::not_found("not_found", "Entry not found."))?;
     if !is_editable(&ctx, &row, today.date, at) {
         return Err(ApiError::conflict("day_locked", "That day can no longer be changed."));
     }
-    sqlx::query("UPDATE log_entries SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL").bind(id).execute(&mut *tx).await?;
+    sqlx::query("UPDATE log_entries SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
     let qd = build_quest_day(&mut tx, &ctx, &row, today.date).await?;
     tx.commit().await?;
     Ok(Json(qd))
@@ -689,13 +736,14 @@ pub async fn put_feedback(
         return Err(ApiError::bad_request("invalid_feedback", "feedback must be easy, good or hard"));
     }
     engine::sync_user(&s.db, auth.subject, now()).await?;
-    let n = sqlx::query("UPDATE quest_days SET feedback = $3 WHERE user_id = $1 AND date = $2 AND finalized_at IS NULL")
-        .bind(auth.subject)
-        .bind(date)
-        .bind(&b.feedback)
-        .execute(&s.db)
-        .await?
-        .rows_affected();
+    let n =
+        sqlx::query("UPDATE quest_days SET feedback = $3 WHERE user_id = $1 AND date = $2 AND finalized_at IS NULL")
+            .bind(auth.subject)
+            .bind(date)
+            .bind(&b.feedback)
+            .execute(&s.db)
+            .await?
+            .rows_affected();
     if n == 0 {
         return Err(ApiError::conflict("day_locked", "That day can no longer be changed."));
     }
@@ -752,7 +800,8 @@ pub async fn reroll(State(s): State<AppState>, auth: AuthSession<Uuid>) -> ApiRe
     let ctx = engine::load_ctx(&mut tx, uid).await?;
     let today = today_row(&mut tx, uid).await?;
     let no = || ApiError::conflict("no_rerolls", "No reroll available.");
-    let (xp,): (i64,) = sqlx::query_as("SELECT xp FROM player WHERE user_id = $1").bind(uid).fetch_one(&mut *tx).await?;
+    let (xp,): (i64,) =
+        sqlx::query_as("SELECT xp FROM player WHERE user_id = $1").bind(uid).fetch_one(&mut *tx).await?;
     let Some(current) = today.challenge_slug.clone() else { return Err(no()) };
     let done = engine::day_done(&mut tx, uid, today.date).await?;
     if player::level_for(xp.max(0) as u64).level < 5
@@ -762,7 +811,8 @@ pub async fn reroll(State(s): State<AppState>, auth: AuthSession<Uuid>) -> ApiRe
     {
         return Err(no());
     }
-    let next = engine::pick_challenge(&mut tx, &ctx, today.date, (today.rerolls_used + 1) as u32, Some(&current)).await?;
+    let next =
+        engine::pick_challenge(&mut tx, &ctx, today.date, (today.rerolls_used + 1) as u32, Some(&current)).await?;
     let Some((slug, target)) = next else { return Err(no()) };
     sqlx::query(
         "UPDATE quest_days SET challenge_slug = $3, challenge_target = $4, rerolls_used = rerolls_used + 1 WHERE user_id = $1 AND date = $2",
@@ -787,7 +837,11 @@ pub async fn reroll(State(s): State<AppState>, auth: AuthSession<Uuid>) -> ApiRe
 ///
 /// @tag quest
 #[rovo]
-pub async fn event_seen(State(s): State<AppState>, auth: AuthSession<Uuid>, Path(id): Path<Uuid>) -> ApiResult<StatusCode> {
+pub async fn event_seen(
+    State(s): State<AppState>,
+    auth: AuthSession<Uuid>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<StatusCode> {
     sqlx::query("UPDATE system_events SET seen_at = now() WHERE id = $1 AND user_id = $2 AND seen_at IS NULL")
         .bind(id)
         .bind(auth.subject)
@@ -812,7 +866,11 @@ pub struct UltraInput {
 ///
 /// @tag quest
 #[rovo]
-pub async fn ultra(State(s): State<AppState>, auth: AuthSession<Uuid>, Json(b): Json<UltraInput>) -> ApiResult<Json<QuestDay>> {
+pub async fn ultra(
+    State(s): State<AppState>,
+    auth: AuthSession<Uuid>,
+    Json(b): Json<UltraInput>,
+) -> ApiResult<Json<QuestDay>> {
     let uid = auth.subject;
     engine::sync_user(&s.db, uid, now()).await?;
     let mut tx = s.db.begin().await?;

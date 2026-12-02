@@ -190,9 +190,14 @@ pub async fn get_leaderboard(
 ///
 /// @tag profile
 #[rovo]
-pub async fn get_visibility(State(s): State<AppState>, auth: AuthSession<Uuid>) -> ApiResult<Json<LeaderboardVisibility>> {
-    let (visible,): (bool,) =
-        sqlx::query_as("SELECT leaderboard_visible FROM users WHERE id = $1").bind(auth.subject).fetch_one(&s.db).await?;
+pub async fn get_visibility(
+    State(s): State<AppState>,
+    auth: AuthSession<Uuid>,
+) -> ApiResult<Json<LeaderboardVisibility>> {
+    let (visible,): (bool,) = sqlx::query_as("SELECT leaderboard_visible FROM users WHERE id = $1")
+        .bind(auth.subject)
+        .fetch_one(&s.db)
+        .await?;
     Ok(Json(LeaderboardVisibility { visible }))
 }
 
@@ -207,7 +212,11 @@ pub async fn put_visibility(
     auth: AuthSession<Uuid>,
     Json(b): Json<LeaderboardVisibility>,
 ) -> ApiResult<Json<LeaderboardVisibility>> {
-    sqlx::query("UPDATE users SET leaderboard_visible = $2 WHERE id = $1").bind(auth.subject).bind(b.visible).execute(&s.db).await?;
+    sqlx::query("UPDATE users SET leaderboard_visible = $2 WHERE id = $1")
+        .bind(auth.subject)
+        .bind(b.visible)
+        .execute(&s.db)
+        .await?;
     Ok(Json(LeaderboardVisibility { visible: b.visible }))
 }
 

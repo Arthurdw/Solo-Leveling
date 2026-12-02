@@ -133,7 +133,9 @@ struct Entry {
 impl Entry {
     fn timed(&self) -> Option<TimedSet> {
         match (self.started_at, self.ended_at) {
-            (Some(s), Some(e)) if e > s => Some(TimedSet { started_at: jts(s), ended_at: jts(e), reps: self.amount.max(0) as u32 }),
+            (Some(s), Some(e)) if e > s => {
+                Some(TimedSet { started_at: jts(s), ended_at: jts(e), reps: self.amount.max(0) as u32 })
+            }
             _ => None,
         }
     }
@@ -177,7 +179,8 @@ pub async fn history(
     auth: AuthSession<Uuid>,
     Query(q): Query<HistoryQuery>,
 ) -> ApiResult<Json<Vec<HistoryPoint>>> {
-    let o = Objective::parse(&q.objective).ok_or_else(|| ApiError::bad_request("unknown_objective", "Unknown objective."))?;
+    let o = Objective::parse(&q.objective)
+        .ok_or_else(|| ApiError::bad_request("unknown_objective", "Unknown objective."))?;
     let days = q.days.unwrap_or(30).clamp(7, 365);
     let uid = auth.subject;
     engine::sync_user(&s.db, uid, now()).await?;
@@ -274,7 +277,9 @@ pub async fn records(State(s): State<AppState>, auth: AuthSession<Uuid>) -> ApiR
             Objective::Squats => keep(&mut best, "max_set_squats", amount, e.quest_date, true),
             Objective::Run => {
                 keep(&mut best, "longest_run", amount, e.quest_date, true);
-                if let Some(p) = e.seconds().filter(|_| e.amount >= 1000).and_then(|s| metrics::run_pace(e.amount as u32, s)) {
+                if let Some(p) =
+                    e.seconds().filter(|_| e.amount >= 1000).and_then(|s| metrics::run_pace(e.amount as u32, s))
+                {
                     keep(&mut best, "best_run_pace", p, e.quest_date, false);
                 }
             }
@@ -301,7 +306,8 @@ pub async fn records(State(s): State<AppState>, auth: AuthSession<Uuid>) -> ApiR
     }
     // Fastest 100 per objective, per day.
     for o in Objective::REPS {
-        let mut dates: Vec<Date> = logs.iter().filter(|e| e.kind == "objective" && e.target_ref == o.as_str()).map(|e| e.quest_date).collect();
+        let mut dates: Vec<Date> =
+            logs.iter().filter(|e| e.kind == "objective" && e.target_ref == o.as_str()).map(|e| e.quest_date).collect();
         dates.dedup();
         for d in dates {
             let mut sets: Vec<TimedSet> = logs
@@ -380,7 +386,12 @@ pub async fn load_totals(db: &PgPool, uid: Uuid) -> ApiResult<Totals> {
     let obj = |o: &str| sums.iter().filter(|s| s.0 == "objective" && s.1 == o).map(|s| s.2).sum::<i64>();
     let hold_seconds = sums
         .iter()
-        .filter(|s| s.0 == "extra" || (s.0 != "objective" && challenge::by_slug(&s.1).is_some_and(|c| matches!(c.kind, ChallengeType::Hold | ChallengeType::Timer))))
+        .filter(|s| {
+            s.0 == "extra"
+                || (s.0 != "objective"
+                    && challenge::by_slug(&s.1)
+                        .is_some_and(|c| matches!(c.kind, ChallengeType::Hold | ChallengeType::Timer)))
+        })
         .map(|s| s.2)
         .sum();
     let (days_logged,): (i64,) =
@@ -389,7 +400,8 @@ pub async fn load_totals(db: &PgPool, uid: Uuid) -> ApiResult<Totals> {
             .fetch_one(db)
             .await?;
     let mut conn = db.acquire().await?;
-    let (quests_completed, challenges_completed, extras_completed, ultra_completed) = engine::lifetime_counts(&mut conn, uid).await?;
+    let (quests_completed, challenges_completed, extras_completed, ultra_completed) =
+        engine::lifetime_counts(&mut conn, uid).await?;
     Ok(Totals {
         pushups: obj("pushups"),
         situps: obj("situps"),
@@ -486,7 +498,10 @@ pub async fn get_player(State(s): State<AppState>, auth: AuthSession<Uuid>) -> A
     let stats = compute_stats(&s.db, uid, &p, &t).await?;
 
     let earned: Vec<(String, OffsetDateTime)> =
-        sqlx::query_as("SELECT slug, earned_at FROM achievements WHERE user_id = $1").bind(uid).fetch_all(&s.db).await?;
+        sqlx::query_as("SELECT slug, earned_at FROM achievements WHERE user_id = $1")
+            .bind(uid)
+            .fetch_all(&s.db)
+            .await?;
     let rarity = achievement_rarity(&s.db).await?;
     let achievements = ACHIEVEMENTS
         .iter()

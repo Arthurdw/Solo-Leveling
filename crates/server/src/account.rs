@@ -211,7 +211,11 @@ pub async fn me(State(s): State<AppState>, auth: AuthSession<Uuid>) -> ApiResult
 ///
 /// @tag account
 #[rovo]
-pub async fn onboarding(State(s): State<AppState>, auth: AuthSession<Uuid>, Json(b): Json<Onboarding>) -> ApiResult<Json<Me>> {
+pub async fn onboarding(
+    State(s): State<AppState>,
+    auth: AuthSession<Uuid>,
+    Json(b): Json<Onboarding>,
+) -> ApiResult<Json<Me>> {
     let uid = auth.subject;
     check_timezone(&b.timezone)?;
     check_one_of(&b.units, &["metric", "imperial"], "invalid_units")?;
@@ -293,7 +297,11 @@ pub async fn get_settings(State(s): State<AppState>, auth: AuthSession<Uuid>) ->
 ///
 /// @tag account
 #[rovo]
-pub async fn put_settings(State(s): State<AppState>, auth: AuthSession<Uuid>, Json(b): Json<Settings>) -> ApiResult<Json<Settings>> {
+pub async fn put_settings(
+    State(s): State<AppState>,
+    auth: AuthSession<Uuid>,
+    Json(b): Json<Settings>,
+) -> ApiResult<Json<Settings>> {
     let name = clean_name(&b.display_name, "Display name", 40)?;
     check_timezone(&b.timezone)?;
     check_one_of(&b.units, &["metric", "imperial"], "invalid_units")?;

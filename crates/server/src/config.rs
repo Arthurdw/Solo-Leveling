@@ -36,9 +36,7 @@ impl Config {
         if origins.is_empty() {
             bail!("RP_ORIGIN needs at least one origin");
         }
-        let rp_id = var("RP_ID")
-            .or_else(|| origins[0].host_str().map(str::to_owned))
-            .context("RP_ID")?;
+        let rp_id = var("RP_ID").or_else(|| origins[0].host_str().map(str::to_owned)).context("RP_ID")?;
         let cookie_secure = var("COOKIE_SECURE").is_none_or(|v| v != "0" && v != "false");
         let vapid_subject = var("VAPID_SUBJECT").unwrap_or_else(|| {
             let o = origins[0].origin().ascii_serialization();

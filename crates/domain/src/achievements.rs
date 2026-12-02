@@ -12,7 +12,13 @@ pub struct Achievement {
     pub icon: &'static str,
 }
 
-const fn a(slug: &'static str, name: &'static str, description: &'static str, category: &'static str, icon: &'static str) -> Achievement {
+const fn a(
+    slug: &'static str,
+    name: &'static str,
+    description: &'static str,
+    category: &'static str,
+    icon: &'static str,
+) -> Achievement {
     Achievement { slug, name, description, category, icon }
 }
 
@@ -203,7 +209,16 @@ mod tests {
             assert!(ACHIEVEMENTS[i + 1..].iter().all(|o| o.slug != a.slug), "duplicate {}", a.slug);
             assert!(!a.icon.is_empty() && a.icon == a.icon.to_lowercase() && !a.icon.contains('_'), "icon {}", a.slug);
         }
-        for old in ["first_quest", "streak_7", "streak_30", "level_10", "pushups_10k", "run_100k", "sub5_100_pushups", "first_full_quest"] {
+        for old in [
+            "first_quest",
+            "streak_7",
+            "streak_30",
+            "level_10",
+            "pushups_10k",
+            "run_100k",
+            "sub5_100_pushups",
+            "first_full_quest",
+        ] {
             assert!(by_slug(old).is_some(), "{old} must stay");
         }
         assert!(ACHIEVEMENTS.len() >= 30);
@@ -239,7 +254,8 @@ mod tests {
 
     #[test]
     fn thresholds() {
-        let f = Facts { quests_completed: 10, streak_best: 29, best_rank: Rank::C, pushups: 999, run_m: 100_000, ..NONE };
+        let f =
+            Facts { quests_completed: 10, streak_best: 29, best_rank: Rank::C, pushups: 999, run_m: 100_000, ..NONE };
         let e = earned(&f);
         assert!(e.contains(&"quests_10") && !e.contains(&"quests_50"));
         assert!(e.contains(&"streak_7") && !e.contains(&"streak_30"));
@@ -257,11 +273,8 @@ mod tests {
     #[test]
     fn completion_time() {
         let reqs = vec![("o:pushups".to_owned(), 30), ("o:run".to_owned(), 1000)];
-        let entries = vec![
-            ("o:pushups".to_owned(), 20, 100),
-            ("o:run".to_owned(), 1000, 150),
-            ("o:pushups".to_owned(), 10, 200),
-        ];
+        let entries =
+            vec![("o:pushups".to_owned(), 20, 100), ("o:run".to_owned(), 1000, 150), ("o:pushups".to_owned(), 10, 200)];
         assert_eq!(completion_instant(&reqs, &entries), Some(200));
         assert_eq!(completion_instant(&reqs, &entries[..2]), None);
         assert_eq!(completion_instant(&[], &entries), None);

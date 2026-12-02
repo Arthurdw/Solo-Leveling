@@ -81,9 +81,11 @@ pub async fn rate_limit(State(limiter): State<Limiter>, req: Request, next: Next
     let Some(ip) = limiter.client_ip(&req) else { return next.run(req).await };
     match limiter.inner.check_key(&ip) {
         Ok(()) => next.run(req).await,
-        Err(_) => {
-            ApiError::new(StatusCode::TOO_MANY_REQUESTS, "rate_limited", "Too many attempts. Wait a minute and try again.")
-                .into_response()
-        }
+        Err(_) => ApiError::new(
+            StatusCode::TOO_MANY_REQUESTS,
+            "rate_limited",
+            "Too many attempts. Wait a minute and try again.",
+        )
+        .into_response(),
     }
 }

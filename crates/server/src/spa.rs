@@ -26,7 +26,10 @@ fn file(path: &str) -> Option<Response> {
     };
     let mut res = Response::new(Body::from(f.data.into_owned()));
     let h = res.headers_mut();
-    h.insert(header::CONTENT_TYPE, HeaderValue::from_str(mime.as_ref()).unwrap_or(HeaderValue::from_static("application/octet-stream")));
+    h.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_str(mime.as_ref()).unwrap_or(HeaderValue::from_static("application/octet-stream")),
+    );
     h.insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
     if path == "sw.js" {
         h.insert("service-worker-allowed", HeaderValue::from_static("/"));
@@ -47,7 +50,10 @@ pub async fn fallback(uri: Uri) -> Response {
         return (StatusCode::NOT_FOUND, "Not found").into_response();
     }
     file("index.html").unwrap_or_else(|| {
-        (StatusCode::SERVICE_UNAVAILABLE, "Frontend not built. Run `pnpm --filter web build`, or use the Vite dev server.")
+        (
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Frontend not built. Run `pnpm --filter web build`, or use the Vite dev server.",
+        )
             .into_response()
     })
 }

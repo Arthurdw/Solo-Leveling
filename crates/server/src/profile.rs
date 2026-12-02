@@ -72,7 +72,11 @@ const ALPHABET: &[u8; 32] = b"abcdefghjkmnpqrstuvwxyz23456789_";
 
 fn new_slug() -> String {
     // 10 chars x 5 bits = 50 bits of randomness; `_` is replaced to keep links tidy.
-    random_bytes::<10>().iter().map(|b| ALPHABET[(*b & 31) as usize]).map(|c| if c == b'_' { 'x' } else { c as char }).collect()
+    random_bytes::<10>()
+        .iter()
+        .map(|b| ALPHABET[(*b & 31) as usize])
+        .map(|c| if c == b'_' { 'x' } else { c as char })
+        .collect()
 }
 
 fn share_state((slug, public): (Option<String>, bool), origin: &str) -> ShareState {
@@ -132,7 +136,11 @@ pub async fn get_share(State(s): State<AppState>, auth: AuthSession<Uuid>) -> Ap
 ///
 /// @tag profile
 #[rovo]
-pub async fn put_share(State(s): State<AppState>, auth: AuthSession<Uuid>, Json(b): Json<ShareInput>) -> ApiResult<Json<ShareState>> {
+pub async fn put_share(
+    State(s): State<AppState>,
+    auth: AuthSession<Uuid>,
+    Json(b): Json<ShareInput>,
+) -> ApiResult<Json<ShareState>> {
     let uid = auth.subject;
     let (slug, was_public) = current(&s.db, uid).await?;
     let enabled = b.enabled || b.public == Some(true);
@@ -202,7 +210,10 @@ pub async fn public_profile(State(s): State<AppState>, Path(slug): Path<String>)
     let stats = stats::compute_stats(&s.db, uid, &p, &t).await?;
 
     let earned: Vec<(String, OffsetDateTime)> =
-        sqlx::query_as("SELECT slug, earned_at FROM achievements WHERE user_id = $1").bind(uid).fetch_all(&s.db).await?;
+        sqlx::query_as("SELECT slug, earned_at FROM achievements WHERE user_id = $1")
+            .bind(uid)
+            .fetch_all(&s.db)
+            .await?;
     let rarity = stats::achievement_rarity(&s.db).await?;
     let achievements = ACHIEVEMENTS
         .iter()
@@ -220,7 +231,8 @@ pub async fn public_profile(State(s): State<AppState>, Path(slug): Path<String>)
         })
         .collect();
 
-    let (last,): (Option<Date>,) = sqlx::query_as("SELECT max(date) FROM quest_days WHERE user_id = $1").bind(uid).fetch_one(&s.db).await?;
+    let (last,): (Option<Date>,) =
+        sqlx::query_as("SELECT max(date) FROM quest_days WHERE user_id = $1").bind(uid).fetch_one(&s.db).await?;
     let recent = match last {
         Some(to) => quests::calendar_days(&s.db, uid, to - time::Duration::days(29), to).await?,
         None => Vec::new(),

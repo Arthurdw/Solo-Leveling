@@ -55,15 +55,78 @@ pub const DOUBLE_DOWN_XP_MULT: u32 = 3;
 use ExtraCategory::{Core, Mobility};
 
 pub const CATALOG: &[Extra] = &[
-    Extra { slug: "plank", name: "Plank", description: "Forearms down, body in one straight line. Holds add up to the total.", category: Core, per_side: false, start_target: 30 },
-    Extra { slug: "side_plank", name: "Side plank", description: "Stack your feet and lift your hips. Switch sides halfway; time adds up.", category: Core, per_side: true, start_target: 40 },
-    Extra { slug: "hollow_hold", name: "Hollow hold", description: "Lower back pressed down, legs and shoulders lifted. Holds add up.", category: Core, per_side: false, start_target: 20 },
-    Extra { slug: "front_split", name: "Front split", description: "Slide one leg forward and the other back, hips square. Switch sides halfway; time adds up.", category: Mobility, per_side: true, start_target: 60 },
-    Extra { slug: "middle_split", name: "Middle split", description: "Legs wide to the sides, hips back, toes up. Also called the side split.", category: Mobility, per_side: false, start_target: 45 },
-    Extra { slug: "bridge", name: "Bridge", description: "Hands and feet down, push your hips and chest up. Holds add up.", category: Mobility, per_side: false, start_target: 20 },
-    Extra { slug: "frog_pose", name: "Frog pose", description: "Knees wide, hips back, forearms down. Ease into the stretch.", category: Mobility, per_side: false, start_target: 45 },
-    Extra { slug: "pigeon_pose", name: "Pigeon pose", description: "Front shin across the mat, back leg long. Switch sides halfway; time adds up.", category: Mobility, per_side: true, start_target: 60 },
-    Extra { slug: "deep_squat_hold", name: "Deep squat hold", description: "Sit low with heels down and chest up. Holds add up.", category: Mobility, per_side: false, start_target: 45 },
+    Extra {
+        slug: "plank",
+        name: "Plank",
+        description: "Forearms down, body in one straight line. Holds add up to the total.",
+        category: Core,
+        per_side: false,
+        start_target: 30,
+    },
+    Extra {
+        slug: "side_plank",
+        name: "Side plank",
+        description: "Stack your feet and lift your hips. Switch sides halfway; time adds up.",
+        category: Core,
+        per_side: true,
+        start_target: 40,
+    },
+    Extra {
+        slug: "hollow_hold",
+        name: "Hollow hold",
+        description: "Lower back pressed down, legs and shoulders lifted. Holds add up.",
+        category: Core,
+        per_side: false,
+        start_target: 20,
+    },
+    Extra {
+        slug: "front_split",
+        name: "Front split",
+        description: "Slide one leg forward and the other back, hips square. Switch sides halfway; time adds up.",
+        category: Mobility,
+        per_side: true,
+        start_target: 60,
+    },
+    Extra {
+        slug: "middle_split",
+        name: "Middle split",
+        description: "Legs wide to the sides, hips back, toes up. Also called the side split.",
+        category: Mobility,
+        per_side: false,
+        start_target: 45,
+    },
+    Extra {
+        slug: "bridge",
+        name: "Bridge",
+        description: "Hands and feet down, push your hips and chest up. Holds add up.",
+        category: Mobility,
+        per_side: false,
+        start_target: 20,
+    },
+    Extra {
+        slug: "frog_pose",
+        name: "Frog pose",
+        description: "Knees wide, hips back, forearms down. Ease into the stretch.",
+        category: Mobility,
+        per_side: false,
+        start_target: 45,
+    },
+    Extra {
+        slug: "pigeon_pose",
+        name: "Pigeon pose",
+        description: "Front shin across the mat, back leg long. Switch sides halfway; time adds up.",
+        category: Mobility,
+        per_side: true,
+        start_target: 60,
+    },
+    Extra {
+        slug: "deep_squat_hold",
+        name: "Deep squat hold",
+        description: "Sit low with heels down and chest up. Holds add up.",
+        category: Mobility,
+        per_side: false,
+        start_target: 45,
+    },
 ];
 
 pub fn by_slug(slug: &str) -> Option<&'static Extra> {
@@ -203,7 +266,8 @@ pub fn plan_week(items: &[PlanItem]) -> Vec<Vec<u8>> {
         let it = items[i];
         let days = &mut out[i];
         for ideal in ideal_days(it.anchor, sessions(it.per_week, it.priority)) {
-            let free = (0..7u8).map(|o| (ideal + o) % 7).find(|d| load[usize::from(*d)] < DAILY_CAP && !days.contains(d));
+            let free =
+                (0..7u8).map(|o| (ideal + o) % 7).find(|d| load[usize::from(*d)] < DAILY_CAP && !days.contains(d));
             if let Some(d) = free {
                 load[usize::from(d)] += 1;
                 days.push(d);

@@ -9,8 +9,8 @@ use domain::{
     challenge::{self, Equipment},
     day, extras,
     metrics::{self, TimedSet},
-    player::{self, CompletedDay, DayXpInput, PenaltyMode, Rank},
     objective::{ultra_sets, ultra_target},
+    player::{self, CompletedDay, DayXpInput, PenaltyMode, Rank},
     progression::{self, DayRecord, Decision, Feedback},
 };
 use jiff::ToSpan;
@@ -147,10 +147,7 @@ impl UserCtx {
         self.reset_hour as i8
     }
     pub fn equipment(&self) -> Vec<Equipment> {
-        self.equipment
-            .iter()
-            .filter_map(|e| Equipment::parse(e))
-            .collect()
+        self.equipment.iter().filter_map(|e| Equipment::parse(e)).collect()
     }
     pub fn today(&self, now: OffsetDateTime) -> Date {
         tdate(day::quest_date(jts(now), &self.tz(), self.rh()))
@@ -169,11 +166,13 @@ pub async fn load_ctx(conn: &mut PgConnection, user_id: Uuid) -> ApiResult<UserC
 }
 
 pub async fn load_day(conn: &mut PgConnection, user_id: Uuid, date: Date) -> ApiResult<Option<DayRow>> {
-    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {DAY_COLUMNS} FROM quest_days WHERE user_id = $1 AND date = $2")))
-        .bind(user_id)
-        .bind(date)
-        .fetch_optional(conn)
-        .await?)
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT {DAY_COLUMNS} FROM quest_days WHERE user_id = $1 AND date = $2"
+    )))
+    .bind(user_id)
+    .bind(date)
+    .fetch_optional(conn)
+    .await?)
 }
 
 pub async fn event(conn: &mut PgConnection, user_id: Uuid, kind: &str, title: &str, body: &str) -> ApiResult<()> {
@@ -209,7 +208,8 @@ pub fn done_of(done: &HashMap<(String, String), i64>, kind: &str, target: &str) 
 pub fn day_complete(row: &DayRow, done: &HashMap<(String, String), i64>) -> bool {
     let objs = row.objectives();
     let active: Vec<&DayObjective> = objs.iter().filter(|o| o.active).collect();
-    let objectives_ok = !active.is_empty() && active.iter().all(|o| done_of(done, "objective", o.objective.as_str()) >= o.target);
+    let objectives_ok =
+        !active.is_empty() && active.iter().all(|o| done_of(done, "objective", o.objective.as_str()) >= o.target);
     let penalty_ok = match (&row.penalty_slug, row.penalty_target) {
         (Some(slug), Some(t)) => i64::from(done_of(done, "penalty", slug)) >= i64::from(t),
         _ => true,
@@ -221,7 +221,11 @@ pub fn day_complete(row: &DayRow, done: &HashMap<(String, String), i64>) -> bool
 pub fn ultra_met(row: &DayRow, done: &HashMap<(String, String), i64>) -> bool {
     row.ultra
         && day_complete(row, done)
-        && row.objectives().iter().filter(|o| o.active).all(|o| done_of(done, "objective", o.objective.as_str()) >= row.effective(o).0)
+        && row
+            .objectives()
+            .iter()
+            .filter(|o| o.active)
+            .all(|o| done_of(done, "objective", o.objective.as_str()) >= row.effective(o).0)
 }
 
 /// Gives every catalog extra in an "all on" category a config row, switched on and spaced from
@@ -315,20 +319,26 @@ pub struct ExtraPlanRow {
 }
 
 /// The enabled extras in catalog order, each with the weekdays it is planned on this week.
-pub async fn week_plan(conn: &mut PgConnection, user_id: Uuid) -> ApiResult<Vec<(&'static extras::Extra, ExtraPlanRow, Vec<u8>)>> {
-    let rows: Vec<ExtraPlanRow> =
-        sqlx::query_as("SELECT slug, priority, level, per_week, anchor FROM user_extras WHERE user_id = $1 AND enabled")
-            .bind(user_id)
-            .fetch_all(conn)
-            .await?;
-    let mut on: Vec<(&'static extras::Extra, ExtraPlanRow)> = rows
-        .into_iter()
-        .filter_map(|r| Some((extras::by_slug(&r.slug)?, r)))
-        .collect();
+pub async fn week_plan(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+) -> ApiResult<Vec<(&'static extras::Extra, ExtraPlanRow, Vec<u8>)>> {
+    let rows: Vec<ExtraPlanRow> = sqlx::query_as(
+        "SELECT slug, priority, level, per_week, anchor FROM user_extras WHERE user_id = $1 AND enabled",
+    )
+    .bind(user_id)
+    .fetch_all(conn)
+    .await?;
+    let mut on: Vec<(&'static extras::Extra, ExtraPlanRow)> =
+        rows.into_iter().filter_map(|r| Some((extras::by_slug(&r.slug)?, r))).collect();
     on.sort_by_key(|(e, _)| extras::CATALOG.iter().position(|c| c.slug == e.slug));
     let items: Vec<extras::PlanItem> = on
         .iter()
-        .map(|(_, r)| extras::PlanItem { anchor: r.anchor.clamp(0, 6) as u8, per_week: r.per_week.clamp(1, 7) as u8, priority: r.priority })
+        .map(|(_, r)| extras::PlanItem {
+            anchor: r.anchor.clamp(0, 6) as u8,
+            per_week: r.per_week.clamp(1, 7) as u8,
+            priority: r.priority,
+        })
         .collect();
     let plan = extras::plan_week(&items);
     Ok(on.into_iter().zip(plan).map(|((e, r), days)| (e, r, days)).collect())
@@ -437,7 +447,10 @@ fn unlock_day(o: Objective) -> i16 {
 
 pub async fn build_objectives(conn: &mut PgConnection, ctx: &UserCtx, date: Date) -> ApiResult<Vec<DayObjective>> {
     let toggles: Vec<(String,)> =
-        sqlx::query_as("SELECT objective FROM objective_toggles WHERE user_id = $1 AND disabled").bind(ctx.id).fetch_all(&mut *conn).await?;
+        sqlx::query_as("SELECT objective FROM objective_toggles WHERE user_id = $1 AND disabled")
+            .bind(ctx.id)
+            .fetch_all(&mut *conn)
+            .await?;
     let aw = awakening_day(ctx, date);
     let mut out = Vec::new();
     for o in Objective::ALL {
@@ -480,13 +493,16 @@ pub async fn refresh_open_days(conn: &mut PgConnection, ctx: &UserCtx, from: Dat
 }
 
 async fn player_level(conn: &mut PgConnection, user_id: Uuid) -> ApiResult<u32> {
-    let (xp,): (i64,) = sqlx::query_as("SELECT xp FROM player WHERE user_id = $1").bind(user_id).fetch_one(conn).await?;
+    let (xp,): (i64,) =
+        sqlx::query_as("SELECT xp FROM player WHERE user_id = $1").bind(user_id).fetch_one(conn).await?;
     Ok(player::level_for(xp.max(0) as u64).level)
 }
 
 async fn challenge_steps(conn: &mut PgConnection, user_id: Uuid) -> ApiResult<HashMap<String, usize>> {
-    let rows: Vec<(String, i32)> =
-        sqlx::query_as("SELECT slug, step FROM challenge_progress WHERE user_id = $1").bind(user_id).fetch_all(conn).await?;
+    let rows: Vec<(String, i32)> = sqlx::query_as("SELECT slug, step FROM challenge_progress WHERE user_id = $1")
+        .bind(user_id)
+        .fetch_all(conn)
+        .await?;
     Ok(rows.into_iter().map(|(s, n)| (s, n.max(0) as usize)).collect())
 }
 
@@ -549,11 +565,8 @@ async fn ensure_day(
     let challenge = if is_today { pick_challenge(conn, ctx, date, 0, None).await? } else { None };
     let status = if in_pause(conn, ctx.id, date).await? { "paused" } else { "open" };
     let next = jdate(date).tomorrow().unwrap_or(jdate(date));
-    let noon_next = tz
-        .to_ambiguous_zoned(next.at(12, 0, 0, 0))
-        .compatible()
-        .map(|z| ots(z.timestamp()))
-        .unwrap_or(ends_at);
+    let noon_next =
+        tz.to_ambiguous_zoned(next.at(12, 0, 0, 0)).compatible().map(|z| ots(z.timestamp())).unwrap_or(ends_at);
     let finalize_after = ends_at.max(noon_next);
 
     let inserted = sqlx::query(
@@ -579,11 +592,22 @@ async fn ensure_day(
 
     if inserted && is_today {
         match aw {
-            Some(3) => event(conn, ctx.id, "unlock", "Sit-ups unlocked", "Awakening day 3: sit-ups join the daily quest.").await?,
-            Some(5) => event(conn, ctx.id, "unlock", "Run unlocked", "Awakening day 5: the run joins the daily quest.").await?,
-            None if ctx.awakening_start.is_some_and(|s| day::days_between(jdate(s), jdate(date)) == 7) => {
-                event(conn, ctx.id, "unlock", "Awakening complete", "Daily challenges are unlocked. The real quest starts now.")
+            Some(3) => {
+                event(conn, ctx.id, "unlock", "Sit-ups unlocked", "Awakening day 3: sit-ups join the daily quest.")
                     .await?
+            }
+            Some(5) => {
+                event(conn, ctx.id, "unlock", "Run unlocked", "Awakening day 5: the run joins the daily quest.").await?
+            }
+            None if ctx.awakening_start.is_some_and(|s| day::days_between(jdate(s), jdate(date)) == 7) => {
+                event(
+                    conn,
+                    ctx.id,
+                    "unlock",
+                    "Awakening complete",
+                    "Daily challenges are unlocked. The real quest starts now.",
+                )
+                .await?
             }
             _ => {}
         }
@@ -603,11 +627,12 @@ pub async fn sync_user(db: &PgPool, user_id: Uuid, now: OffsetDateTime) -> ApiRe
     let tz = ctx.tz();
     let rh = ctx.rh();
 
-    let last: Option<DayRow> =
-        sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {DAY_COLUMNS} FROM quest_days WHERE user_id = $1 ORDER BY date DESC LIMIT 1")))
-            .bind(user_id)
-            .fetch_optional(&mut *tx)
-            .await?;
+    let last: Option<DayRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT {DAY_COLUMNS} FROM quest_days WHERE user_id = $1 ORDER BY date DESC LIMIT 1"
+    )))
+    .bind(user_id)
+    .fetch_optional(&mut *tx)
+    .await?;
 
     let today = match &last {
         Some(l) if now < l.ends_at => l.date,
@@ -742,7 +767,14 @@ pub fn day_outcome(
 ) -> DayOutcome {
     let extras = player::apply_mode(i64::from(extras_xp(row, done)), mode);
     if matches!(row.status.as_str(), "paused" | "rest") {
-        return DayOutcome { completed: false, ultra_done: false, full_quest: false, challenge_done: false, penalty_done: false, xp: extras };
+        return DayOutcome {
+            completed: false,
+            ultra_done: false,
+            full_quest: false,
+            challenge_done: false,
+            penalty_done: false,
+            xp: extras,
+        };
     }
     let completed = day_complete(row, done);
     let objs = row.objectives();
@@ -771,7 +803,8 @@ pub fn day_outcome(
         (Some(s), Some(t)) => i64::from(done_of(done, "penalty", s)) >= i64::from(t),
         _ => false,
     };
-    let completed_day = CompletedDay { targets: active.iter().map(|o| (o.objective, o.target, o.sets.len())).collect() };
+    let completed_day =
+        CompletedDay { targets: active.iter().map(|o| (o.objective, o.target, o.sets.len())).collect() };
     let full_quest = completed && active.len() == Objective::ALL.len() && completed_day.is_full_quest();
 
     let mut gained: i64;
@@ -808,15 +841,24 @@ pub fn day_outcome(
     DayOutcome { completed, ultra_done, full_quest, challenge_done, penalty_done, xp: gained + extras }
 }
 
-async fn mark(conn: &mut PgConnection, uid: Uuid, date: Date, status: &str, xp: i32, now: OffsetDateTime) -> ApiResult<()> {
-    sqlx::query("UPDATE quest_days SET status = $3, xp_awarded = $4, finalized_at = $5 WHERE user_id = $1 AND date = $2")
-        .bind(uid)
-        .bind(date)
-        .bind(status)
-        .bind(xp)
-        .bind(now)
-        .execute(conn)
-        .await?;
+async fn mark(
+    conn: &mut PgConnection,
+    uid: Uuid,
+    date: Date,
+    status: &str,
+    xp: i32,
+    now: OffsetDateTime,
+) -> ApiResult<()> {
+    sqlx::query(
+        "UPDATE quest_days SET status = $3, xp_awarded = $4, finalized_at = $5 WHERE user_id = $1 AND date = $2",
+    )
+    .bind(uid)
+    .bind(date)
+    .bind(status)
+    .bind(xp)
+    .bind(now)
+    .execute(conn)
+    .await?;
     Ok(())
 }
 
@@ -942,7 +984,12 @@ async fn finalize(conn: &mut PgConnection, ctx: &UserCtx, row: DayRow, now: Offs
         .iter()
         .map(|d| {
             (d.status == "completed").then(|| CompletedDay {
-                targets: d.objectives().iter().filter(|o| o.active).map(|o| (o.objective, o.target, o.sets.len())).collect(),
+                targets: d
+                    .objectives()
+                    .iter()
+                    .filter(|o| o.active)
+                    .map(|o| (o.objective, o.target, o.sets.len()))
+                    .collect(),
             })
         })
         .collect();
@@ -963,8 +1010,14 @@ async fn finalize(conn: &mut PgConnection, ctx: &UserCtx, row: DayRow, now: Offs
     .execute(&mut *conn)
     .await?;
     if rank > old_rank {
-        event(conn, uid, "rank_up", &format!("Rank {}", rank.as_str()), &format!("You are now an {}-rank hunter.", rank.as_str()))
-            .await?;
+        event(
+            conn,
+            uid,
+            "rank_up",
+            &format!("Rank {}", rank.as_str()),
+            &format!("You are now an {}-rank hunter.", rank.as_str()),
+        )
+        .await?;
     }
     let new_level = player::level_for(p.xp.max(0) as u64).level;
     level_up(conn, uid, old_level.level, new_level).await?;
@@ -987,11 +1040,24 @@ async fn level_up(conn: &mut PgConnection, uid: Uuid, old: u32, new: u32) -> Api
             event(conn, uid, "tier_up", tier, &format!("Level {new}")).await?;
         }
         if old < 5 && new >= 5 {
-            event(conn, uid, "unlock", "Rerolls unlocked", "Once a day you can reroll the daily challenge. Pull-up challenges unlocked.")
-                .await?;
+            event(
+                conn,
+                uid,
+                "unlock",
+                "Rerolls unlocked",
+                "Once a day you can reroll the daily challenge. Pull-up challenges unlocked.",
+            )
+            .await?;
         }
         if old < 8 && new >= 8 {
-            event(conn, uid, "unlock", "Time trials unlocked", "Race the clock: 100 push-ups or squats as fast as you can.").await?;
+            event(
+                conn,
+                uid,
+                "unlock",
+                "Time trials unlocked",
+                "Race the clock: 100 push-ups or squats as fast as you can.",
+            )
+            .await?;
         }
     }
     Ok(())
@@ -1117,7 +1183,8 @@ async fn achievements(
     .fetch_all(&mut *conn)
     .await?;
     let total = |o: &str| totals.iter().find(|t| t.0 == o).map_or(0, |t| t.1);
-    let (quests_completed, challenges_completed, extras_completed, ultra_completed) = lifetime_counts(conn, uid).await?;
+    let (quests_completed, challenges_completed, extras_completed, ultra_completed) =
+        lifetime_counts(conn, uid).await?;
     let timed: Vec<(OffsetDateTime, OffsetDateTime, i32)> = sqlx::query_as(
         "SELECT started_at, ended_at, amount FROM log_entries WHERE user_id = $1 AND quest_date = $2 AND kind = 'objective'
          AND target_ref = 'pushups' AND started_at IS NOT NULL AND ended_at IS NOT NULL AND deleted_at IS NULL",
@@ -1126,8 +1193,10 @@ async fn achievements(
     .bind(row.date)
     .fetch_all(&mut *conn)
     .await?;
-    let timed: Vec<TimedSet> =
-        timed.into_iter().map(|(s, e, a)| TimedSet { started_at: jts(s), ended_at: jts(e), reps: a.max(0) as u32 }).collect();
+    let timed: Vec<TimedSet> = timed
+        .into_iter()
+        .map(|(s, e, a)| TimedSet { started_at: jts(s), ended_at: jts(e), reps: a.max(0) as u32 })
+        .collect();
     let fast100 = metrics::fastest_n(&timed, 100).is_some_and(|s| s < 300.0);
 
     let (run_5k, run_10k, plank_300, penalty_survived): (bool, bool, bool, bool) = sqlx::query_as(
@@ -1156,8 +1225,12 @@ async fn achievements(
             .await?;
         comeback = prev.is_some_and(|(s,)| s == "failed");
 
-        let mut reqs: Vec<(String, u32)> =
-            row.objectives().iter().filter(|o| o.active).map(|o| (format!("objective:{}", o.objective.as_str()), o.target)).collect();
+        let mut reqs: Vec<(String, u32)> = row
+            .objectives()
+            .iter()
+            .filter(|o| o.active)
+            .map(|o| (format!("objective:{}", o.objective.as_str()), o.target))
+            .collect();
         if let (Some(slug), Some(t)) = (&row.penalty_slug, row.penalty_target) {
             reqs.push((format!("penalty:{slug}"), t.max(0) as u32));
         }
@@ -1212,7 +1285,11 @@ async fn achievements(
             > 0;
         if new && let Some(a) = ACHIEVEMENTS.iter().find(|a| a.slug == slug) {
             event(conn, uid, "achievement", &format!("Title earned: {}", a.name), a.description).await?;
-            sqlx::query("UPDATE player SET title = $2 WHERE user_id = $1").bind(uid).bind(a.name).execute(&mut *conn).await?;
+            sqlx::query("UPDATE player SET title = $2 WHERE user_id = $1")
+                .bind(uid)
+                .bind(a.name)
+                .execute(&mut *conn)
+                .await?;
         }
     }
     Ok(())
@@ -1223,7 +1300,16 @@ mod tests {
     use super::*;
 
     fn obj(o: Objective, target: u32) -> DayObjective {
-        DayObjective { objective: o, tier: 0, value: target, target, sets: vec![target], active: true, locked_until_day: None, disabled: false }
+        DayObjective {
+            objective: o,
+            tier: 0,
+            value: target,
+            target,
+            sets: vec![target],
+            active: true,
+            locked_until_day: None,
+            disabled: false,
+        }
     }
 
     /// Two objectives (20 push-ups, 1000 m), one extra (60 s plank), optionally ultra.

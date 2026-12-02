@@ -53,7 +53,9 @@ impl Push {
             Some(k) => k.clone(),
             None => {
                 let stored: Option<(String,)> =
-                    sqlx::query_as("SELECT value FROM app_secrets WHERE key = 'vapid_private_key'").fetch_optional(db).await?;
+                    sqlx::query_as("SELECT value FROM app_secrets WHERE key = 'vapid_private_key'")
+                        .fetch_optional(db)
+                        .await?;
                 match stored {
                     Some((k,)) => k,
                     None => {
@@ -68,15 +70,19 @@ impl Push {
                             .execute(db)
                             .await?;
                         let (k,): (String,) =
-                            sqlx::query_as("SELECT value FROM app_secrets WHERE key = 'vapid_private_key'").fetch_one(db).await?;
+                            sqlx::query_as("SELECT value FROM app_secrets WHERE key = 'vapid_private_key'")
+                                .fetch_one(db)
+                                .await?;
                         k
                     }
                 }
             }
         };
-        let partial = VapidSignatureBuilder::from_base64_no_sub(&private_key).map_err(|e| anyhow::anyhow!("VAPID key: {e:?}"))?;
+        let partial =
+            VapidSignatureBuilder::from_base64_no_sub(&private_key).map_err(|e| anyhow::anyhow!("VAPID key: {e:?}"))?;
         let public_key = b64url(&partial.get_public_key());
-        let client = HyperWebPushClient::with_timeout(Duration::from_secs(15)).map_err(|e| anyhow::anyhow!("push client: {e:?}"))?;
+        let client = HyperWebPushClient::with_timeout(Duration::from_secs(15))
+            .map_err(|e| anyhow::anyhow!("push client: {e:?}"))?;
         Ok(Self { private_key, public_key, subject: config.vapid_subject.clone(), client })
     }
 
@@ -119,7 +125,10 @@ pub async fn send_to_user(db: &PgPool, push: &Push, user_id: Uuid, payload: &Pay
             }
             Err(e) => {
                 tracing::warn!(error = ?e, "push failed");
-                sqlx::query("UPDATE push_subscriptions SET failures = failures + 1 WHERE id = $1").bind(id).execute(db).await?;
+                sqlx::query("UPDATE push_subscriptions SET failures = failures + 1 WHERE id = $1")
+                    .bind(id)
+                    .execute(db)
+                    .await?;
                 sqlx::query("DELETE FROM push_subscriptions WHERE id = $1 AND failures >= $2")
                     .bind(id)
                     .bind(MAX_FAILURES)
@@ -145,7 +154,8 @@ fn default_minute(kind: &str, reset_hour: i16) -> (i32, bool) {
 }
 
 pub async fn insert_default_reminders(conn: &mut PgConnection, user_id: Uuid) -> ApiResult<()> {
-    let (rh,): (i16,) = sqlx::query_as("SELECT reset_hour FROM users WHERE id = $1").bind(user_id).fetch_one(&mut *conn).await?;
+    let (rh,): (i16,) =
+        sqlx::query_as("SELECT reset_hour FROM users WHERE id = $1").bind(user_id).fetch_one(&mut *conn).await?;
     for kind in KINDS {
         let (minute, enabled) = default_minute(kind, rh);
         sqlx::query(
@@ -170,9 +180,13 @@ fn realigned_minute(kind: &str, customized: bool, reset_hour: i16) -> Option<i32
 /// Moves the reset-hour-bound reminders the user hasn't customized to the current reset hour's
 /// defaults, then reschedules. Call whenever `reset_hour` may have changed.
 pub async fn realign_reminders(conn: &mut PgConnection, user_id: Uuid) -> ApiResult<()> {
-    let (rh,): (i16,) = sqlx::query_as("SELECT reset_hour FROM users WHERE id = $1").bind(user_id).fetch_one(&mut *conn).await?;
+    let (rh,): (i16,) =
+        sqlx::query_as("SELECT reset_hour FROM users WHERE id = $1").bind(user_id).fetch_one(&mut *conn).await?;
     let rows: Vec<(String, i32, bool)> =
-        sqlx::query_as("SELECT kind, local_minute, customized FROM reminders WHERE user_id = $1").bind(user_id).fetch_all(&mut *conn).await?;
+        sqlx::query_as("SELECT kind, local_minute, customized FROM reminders WHERE user_id = $1")
+            .bind(user_id)
+            .fetch_all(&mut *conn)
+            .await?;
     for (kind, minute, customized) in rows {
         if let Some(m) = realigned_minute(&kind, customized, rh)
             && m != minute
@@ -207,10 +221,16 @@ fn next_fire(tz: &TimeZone, minute: i32, after: Timestamp) -> Timestamp {
 /// Recomputes `next_fire_at` for all of a user's reminders (after onboarding or a settings change).
 pub async fn reschedule_reminders(conn: &mut PgConnection, user_id: Uuid) -> ApiResult<()> {
     let (tz, onboarded): (String, bool) =
-        sqlx::query_as("SELECT timezone, onboarded_at IS NOT NULL FROM users WHERE id = $1").bind(user_id).fetch_one(&mut *conn).await?;
+        sqlx::query_as("SELECT timezone, onboarded_at IS NOT NULL FROM users WHERE id = $1")
+            .bind(user_id)
+            .fetch_one(&mut *conn)
+            .await?;
     let tz = day::parse_tz(&tz);
     let rows: Vec<(String, i32, bool)> =
-        sqlx::query_as("SELECT kind, local_minute, enabled FROM reminders WHERE user_id = $1").bind(user_id).fetch_all(&mut *conn).await?;
+        sqlx::query_as("SELECT kind, local_minute, enabled FROM reminders WHERE user_id = $1")
+            .bind(user_id)
+            .fetch_all(&mut *conn)
+            .await?;
     let at = jts(now());
     for (kind, minute, enabled) in rows {
         let next = (enabled && onboarded).then(|| ots(next_fire(&tz, minute, at)));
@@ -241,7 +261,10 @@ fn parse_hhmm(s: &str) -> Option<i32> {
 
 async fn load_reminders(db: &PgPool, user_id: Uuid) -> ApiResult<Vec<Reminder>> {
     let rows: Vec<(String, i32, bool)> =
-        sqlx::query_as("SELECT kind, local_minute, enabled FROM reminders WHERE user_id = $1").bind(user_id).fetch_all(db).await?;
+        sqlx::query_as("SELECT kind, local_minute, enabled FROM reminders WHERE user_id = $1")
+            .bind(user_id)
+            .fetch_all(db)
+            .await?;
     let mut out: Vec<Reminder> = rows
         .into_iter()
         .map(|(kind, m, enabled)| Reminder { kind, local_time: format!("{:02}:{:02}", m / 60, m % 60), enabled })
@@ -282,19 +305,19 @@ pub async fn put_reminders(
         if !KINDS.contains(&r.kind.as_str()) {
             return Err(ApiError::bad_request("invalid_kind", format!("Unknown reminder {:?}.", r.kind)));
         }
-        let minute =
-            parse_hhmm(&r.local_time).ok_or_else(|| ApiError::bad_request("invalid_time", "local_time must be HH:MM."))?;
+        let minute = parse_hhmm(&r.local_time)
+            .ok_or_else(|| ApiError::bad_request("invalid_time", "local_time must be HH:MM."))?;
         // A changed time pins the reminder: it no longer follows the reset hour.
         sqlx::query(
             "UPDATE reminders SET customized = customized OR local_minute <> $3, local_minute = $3, enabled = $4
              WHERE user_id = $1 AND kind = $2",
         )
-            .bind(auth.subject)
-            .bind(&r.kind)
-            .bind(minute)
-            .bind(r.enabled)
-            .execute(&mut *tx)
-            .await?;
+        .bind(auth.subject)
+        .bind(&r.kind)
+        .bind(minute)
+        .bind(r.enabled)
+        .execute(&mut *tx)
+        .await?;
     }
     reschedule_reminders(&mut tx, auth.subject).await?;
     tx.commit().await?;
@@ -340,7 +363,11 @@ pub async fn vapid_key(State(s): State<AppState>) -> ApiResult<Json<VapidKey>> {
 ///
 /// @tag push
 #[rovo]
-pub async fn subscribe(State(s): State<AppState>, auth: AuthSession<Uuid>, Json(b): Json<Subscribe>) -> ApiResult<StatusCode> {
+pub async fn subscribe(
+    State(s): State<AppState>,
+    auth: AuthSession<Uuid>,
+    Json(b): Json<Subscribe>,
+) -> ApiResult<StatusCode> {
     let valid = url::Url::parse(&b.endpoint).is_ok_and(|u| u.scheme() == "https")
         && b.endpoint.len() <= 2048
         && (1..=200).contains(&b.keys.p256dh.len())
@@ -359,8 +386,10 @@ pub async fn subscribe(State(s): State<AppState>, auth: AuthSession<Uuid>, Json(
     .bind(&b.keys.auth)
     .execute(&s.db)
     .await?;
-    let (n,): (i64,) =
-        sqlx::query_as("SELECT count(*) FROM push_subscriptions WHERE user_id = $1").bind(auth.subject).fetch_one(&s.db).await?;
+    let (n,): (i64,) = sqlx::query_as("SELECT count(*) FROM push_subscriptions WHERE user_id = $1")
+        .bind(auth.subject)
+        .fetch_one(&s.db)
+        .await?;
     if n > 10 {
         sqlx::query(
             "DELETE FROM push_subscriptions WHERE id IN (
@@ -380,7 +409,11 @@ pub async fn subscribe(State(s): State<AppState>, auth: AuthSession<Uuid>, Json(
 ///
 /// @tag push
 #[rovo]
-pub async fn unsubscribe(State(s): State<AppState>, auth: AuthSession<Uuid>, Json(b): Json<Unsubscribe>) -> ApiResult<StatusCode> {
+pub async fn unsubscribe(
+    State(s): State<AppState>,
+    auth: AuthSession<Uuid>,
+    Json(b): Json<Unsubscribe>,
+) -> ApiResult<StatusCode> {
     sqlx::query("DELETE FROM push_subscriptions WHERE user_id = $1 AND endpoint = $2")
         .bind(auth.subject)
         .bind(&b.endpoint)
@@ -404,7 +437,10 @@ pub async fn test_push(State(s): State<AppState>, auth: AuthSession<Uuid>) -> Ap
         badge_count: None,
     };
     if send_to_user(&s.db, &s.push, auth.subject, &payload).await? == 0 {
-        return Err(ApiError::conflict("no_subscription", "No device accepted the notification. Turn notifications on first."));
+        return Err(ApiError::conflict(
+            "no_subscription",
+            "No device accepted the notification. Turn notifications on first.",
+        ));
     }
     Ok(StatusCode::NO_CONTENT)
 }
@@ -453,14 +489,16 @@ async fn run_once(db: &PgPool, push: &Push) -> anyhow::Result<()> {
     let mut claimed = Vec::new();
     for (uid, kind, minute, fire_at, tz) in due {
         let next = ots(next_fire(&day::parse_tz(&tz), minute, jts(at)));
-        let n = sqlx::query("UPDATE reminders SET next_fire_at = $4 WHERE user_id = $1 AND kind = $2 AND next_fire_at = $3")
-            .bind(uid)
-            .bind(&kind)
-            .bind(fire_at)
-            .bind(next)
-            .execute(db)
-            .await?
-            .rows_affected();
+        let n = sqlx::query(
+            "UPDATE reminders SET next_fire_at = $4 WHERE user_id = $1 AND kind = $2 AND next_fire_at = $3",
+        )
+        .bind(uid)
+        .bind(&kind)
+        .bind(fire_at)
+        .bind(next)
+        .execute(db)
+        .await?
+        .rows_affected();
         if n == 1 && (at - fire_at).whole_minutes() <= STALE_AFTER_MIN {
             claimed.push((uid, kind));
         }
@@ -490,11 +528,12 @@ fn fmt_amount(unit: &str, n: u32) -> String {
 /// Builds the message for a reminder, or `None` when it shouldn't be sent today.
 async fn reminder_payload(db: &PgPool, uid: Uuid, kind: &str) -> ApiResult<Option<Payload>> {
     let mut conn = db.acquire().await?;
-    let rows: Vec<DayRow> =
-        sqlx::query_as(sqlx::AssertSqlSafe(format!("SELECT {DAY_COLUMNS} FROM quest_days WHERE user_id = $1 ORDER BY date DESC LIMIT 2")))
-            .bind(uid)
-            .fetch_all(&mut *conn)
-            .await?;
+    let rows: Vec<DayRow> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT {DAY_COLUMNS} FROM quest_days WHERE user_id = $1 ORDER BY date DESC LIMIT 2"
+    )))
+    .bind(uid)
+    .fetch_all(&mut *conn)
+    .await?;
     let Some(today) = rows.first() else { return Ok(None) };
 
     if kind == "summary" {
@@ -505,7 +544,13 @@ async fn reminder_payload(db: &PgPool, uid: Uuid, kind: &str) -> ApiResult<Optio
             "rest" => "Rest day taken. A new quest has arrived.".to_owned(),
             _ => return Ok(None),
         };
-        return Ok(Some(Payload { title: "[System] Day summary".into(), body, url: "/".into(), tag: "summary".into(), badge_count: None }));
+        return Ok(Some(Payload {
+            title: "[System] Day summary".into(),
+            body,
+            url: "/".into(),
+            tag: "summary".into(),
+            badge_count: None,
+        }));
     }
 
     if today.status != "open" || today.finalized_at.is_some() {
@@ -518,18 +563,26 @@ async fn reminder_payload(db: &PgPool, uid: Uuid, kind: &str) -> ApiResult<Optio
         .filter(|o| o.active)
         .filter_map(|o| {
             let d = engine::done_of(&done, "objective", o.objective.as_str());
-            (d < o.target).then(|| (o.objective.label().to_lowercase(), o.objective.unit().as_str().to_owned(), o.target - d))
+            (d < o.target)
+                .then(|| (o.objective.label().to_lowercase(), o.objective.unit().as_str().to_owned(), o.target - d))
         })
         .collect();
     let badge = Some(left.len() as u32);
-    let list = left.iter().map(|(label, unit, n)| format!("{} {label}", fmt_amount(unit, *n))).collect::<Vec<_>>().join(", ");
+    let list =
+        left.iter().map(|(label, unit, n)| format!("{} {label}", fmt_amount(unit, *n))).collect::<Vec<_>>().join(", ");
     let p = match kind {
         "morning" => {
             let all: Vec<String> = today
                 .objectives()
                 .into_iter()
                 .filter(|o| o.active)
-                .map(|o| format!("{} {}", fmt_amount(o.objective.unit().as_str(), o.target), o.objective.label().to_lowercase()))
+                .map(|o| {
+                    format!(
+                        "{} {}",
+                        fmt_amount(o.objective.unit().as_str(), o.target),
+                        o.objective.label().to_lowercase()
+                    )
+                })
                 .collect();
             Payload {
                 title: "[System] Daily Quest has arrived".into(),

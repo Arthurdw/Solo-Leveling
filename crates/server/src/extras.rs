@@ -96,7 +96,8 @@ struct Row {
 }
 
 fn config_of(e: &Extra, row: Option<&Row>, plan: &[(&'static Extra, ExtraPlanRow, Vec<u8>)]) -> ExtraConfig {
-    let (enabled, priority, level, per_week) = row.map_or((false, false, 0, 1), |r| (r.enabled, r.priority, r.level.max(0) as u16, r.per_week.clamp(1, 7) as u8));
+    let (enabled, priority, level, per_week) = row
+        .map_or((false, false, 0, 1), |r| (r.enabled, r.priority, r.level.max(0) as u16, r.per_week.clamp(1, 7) as u8));
     let target = extras::target_at(e.start_target, level);
     ExtraConfig {
         slug: e.slug.into(),
@@ -117,10 +118,11 @@ fn config_of(e: &Extra, row: Option<&Row>, plan: &[(&'static Extra, ExtraPlanRow
 }
 
 async fn overview(conn: &mut PgConnection, uid: Uuid) -> ApiResult<ExtrasOverview> {
-    let rows: Vec<Row> = sqlx::query_as("SELECT slug, enabled, priority, level, per_week FROM user_extras WHERE user_id = $1")
-        .bind(uid)
-        .fetch_all(&mut *conn)
-        .await?;
+    let rows: Vec<Row> =
+        sqlx::query_as("SELECT slug, enabled, priority, level, per_week FROM user_extras WHERE user_id = $1")
+            .bind(uid)
+            .fetch_all(&mut *conn)
+            .await?;
     let plan = engine::week_plan(&mut *conn, uid).await?;
     let (double_downs,): (bool,) =
         sqlx::query_as("SELECT extras_double_downs FROM users WHERE id = $1").bind(uid).fetch_one(&mut *conn).await?;
@@ -169,7 +171,10 @@ async fn set_enabled(conn: &mut PgConnection, uid: Uuid, slugs: &[&str], on: boo
         return Ok(());
     }
     let rows: Vec<(String, bool, i16)> =
-        sqlx::query_as("SELECT slug, enabled, anchor FROM user_extras WHERE user_id = $1").bind(uid).fetch_all(&mut *conn).await?;
+        sqlx::query_as("SELECT slug, enabled, anchor FROM user_extras WHERE user_id = $1")
+            .bind(uid)
+            .fetch_all(&mut *conn)
+            .await?;
     let mut anchors: Vec<u8> = rows.iter().filter(|r| r.1).map(|r| r.2.clamp(0, 6) as u8).collect();
     for slug in slugs {
         if rows.iter().any(|r| r.0 == *slug && r.1) {
@@ -326,7 +331,11 @@ pub async fn put_double_downs(
 ) -> ApiResult<Json<ExtrasOverview>> {
     let uid = auth.subject;
     let (mut tx, day) = begin(&s.db, uid).await?;
-    sqlx::query("UPDATE users SET extras_double_downs = $2 WHERE id = $1").bind(uid).bind(b.enabled).execute(&mut *tx).await?;
+    sqlx::query("UPDATE users SET extras_double_downs = $2 WHERE id = $1")
+        .bind(uid)
+        .bind(b.enabled)
+        .execute(&mut *tx)
+        .await?;
     finish(tx, uid, day).await
 }
 
@@ -367,5 +376,9 @@ pub async fn history(State(s): State<AppState>, auth: AuthSession<Uuid>) -> ApiR
     .bind(HISTORY_WEEKS as i32)
     .fetch_all(&mut *conn)
     .await?;
-    Ok(Json(rows.into_iter().map(|(week, seconds, planned, done)| ExtrasWeek { week: fmt_date(week), seconds, planned, done }).collect()))
+    Ok(Json(
+        rows.into_iter()
+            .map(|(week, seconds, planned, done)| ExtrasWeek { week: fmt_date(week), seconds, planned, done })
+            .collect(),
+    ))
 }

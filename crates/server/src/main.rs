@@ -38,7 +38,8 @@ async fn main() -> anyhow::Result<()> {
         .init();
 
     let config = Arc::new(Config::from_env()?);
-    let db = PgPoolOptions::new().max_connections(16).connect(&config.database_url).await.context("connect to Postgres")?;
+    let db =
+        PgPoolOptions::new().max_connections(16).connect(&config.database_url).await.context("connect to Postgres")?;
     sqlx::migrate!("./migrations").run(&db).await.context("migrations")?;
 
     let cookie = if config.cookie_secure {
@@ -53,9 +54,8 @@ async fn main() -> anyhow::Result<()> {
     let guard: Guard<PgStore> = Guard::builder(PgStore::migrated(db.clone()).await?, guard_config.build()?).build();
     let _purge = guard.spawn_purge(Duration::from_secs(600));
 
-    let mut wa = WebauthnBuilder::new(&config.rp_id, &config.origins[0])
-        .context("WebAuthn config")?
-        .rp_name("Daily Quest");
+    let mut wa =
+        WebauthnBuilder::new(&config.rp_id, &config.origins[0]).context("WebAuthn config")?.rp_name("Daily Quest");
     for o in &config.origins[1..] {
         wa = wa.append_allowed_origin(o);
     }
@@ -164,14 +164,21 @@ async fn main() -> anyhow::Result<()> {
 
     let app = axum::Router::new()
         .nest("/api", api_routes)
-        .route("/api/openapi.json", axum_get(move || { let api = api.clone(); async move { AxumJson((*api).clone()) } }))
+        .route(
+            "/api/openapi.json",
+            axum_get(move || {
+                let api = api.clone();
+                async move { AxumJson((*api).clone()) }
+            }),
+        )
         .route("/api/docs", axum_get(|| async { axum::response::Html(SCALAR) }))
         .route("/healthz", axum_get(|| async { "ok" }))
         .fallback(spa::fallback)
         .layer(CompressionLayer::new())
         .layer(TraceLayer::new_for_http());
 
-    let listener = tokio::net::TcpListener::bind(config.listen).await.with_context(|| format!("bind {}", config.listen))?;
+    let listener =
+        tokio::net::TcpListener::bind(config.listen).await.with_context(|| format!("bind {}", config.listen))?;
     tracing::info!("Daily Quest listening on http://{} (public origin {})", config.listen, config.public_origin());
     axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
         .with_graceful_shutdown(async {

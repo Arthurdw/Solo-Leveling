@@ -114,8 +114,7 @@ pub const REP_GOAL: u32 = 100;
 pub const RUN_GOAL_M: u32 = 10_000;
 pub const MAX_SETS: u32 = 10;
 pub const REP_LADDER: &[u32] = &[2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 34, 50, 100];
-pub const RUN_LADDER_M: &[u32] =
-    &[1000, 1500, 2000, 2500, 3000, 3500, 4000, 5000, 6000, 7000, 8000, 9000, 10_000];
+pub const RUN_LADDER_M: &[u32] = &[1000, 1500, 2000, 2500, 3000, 3500, 4000, 5000, 6000, 7000, 8000, 9000, 10_000];
 
 /// A frozen daily target for one objective.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

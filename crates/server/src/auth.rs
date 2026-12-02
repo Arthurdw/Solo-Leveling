@@ -11,8 +11,8 @@ use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 use uuid::Uuid;
 use webauthn_rs::prelude::{
-    CredentialID, DiscoverableAuthentication, DiscoverableKey, Passkey, PasskeyAuthentication,
-    PasskeyRegistration, PublicKeyCredential, RegisterPublicKeyCredential,
+    CredentialID, DiscoverableAuthentication, DiscoverableKey, Passkey, PasskeyAuthentication, PasskeyRegistration,
+    PublicKeyCredential, RegisterPublicKeyCredential,
 };
 
 use crate::{
@@ -110,7 +110,13 @@ struct Stored {
     data: Value,
 }
 
-async fn save_state(db: &PgPool, kind: &str, state: &impl Serialize, user_id: Option<Uuid>, data: Value) -> ApiResult<Uuid> {
+async fn save_state(
+    db: &PgPool,
+    kind: &str,
+    state: &impl Serialize,
+    user_id: Option<Uuid>,
+    data: Value,
+) -> ApiResult<Uuid> {
     let id = Uuid::new_v4();
     let state = serde_json::to_value(state).map_err(ApiError::internal)?;
     sqlx::query(
@@ -142,7 +148,8 @@ async fn take_state(db: &PgPool, id: Uuid, kind: &str) -> ApiResult<Stored> {
 }
 
 fn parse<T: serde::de::DeserializeOwned>(v: Value) -> ApiResult<T> {
-    serde_json::from_value(v).map_err(|e| ApiError::bad_request("invalid_credential", format!("Malformed credential: {e}")))
+    serde_json::from_value(v)
+        .map_err(|e| ApiError::bad_request("invalid_credential", format!("Malformed credential: {e}")))
 }
 
 fn restore<T: serde::de::DeserializeOwned>(v: Value) -> ApiResult<T> {
@@ -204,12 +211,19 @@ async fn insert_passkey(conn: &mut PgConnection, user_id: Uuid, pk: &Passkey, na
             Err(ApiError::conflict("passkey_exists", "This passkey is already registered."))
         }
         Err(e) => Err(e.into()),
-        Ok(_) => Ok(PasskeyInfo { id, name: name.to_owned(), created_at: fmt_ts(created_at), last_used_at: None, backed_up: bu }),
+        Ok(_) => Ok(PasskeyInfo {
+            id,
+            name: name.to_owned(),
+            created_at: fmt_ts(created_at),
+            last_used_at: None,
+            backed_up: bu,
+        }),
     }
 }
 
 async fn user_passkeys(db: &PgPool, user_id: Uuid) -> ApiResult<Vec<Passkey>> {
-    let rows: Vec<(Value,)> = sqlx::query_as("SELECT passkey FROM passkeys WHERE user_id = $1").bind(user_id).fetch_all(db).await?;
+    let rows: Vec<(Value,)> =
+        sqlx::query_as("SELECT passkey FROM passkeys WHERE user_id = $1").bind(user_id).fetch_all(db).await?;
     rows.into_iter().map(|(v,)| restore(v)).collect()
 }
 
@@ -300,7 +314,11 @@ pub async fn register_finish(
     };
 
     let mut tx = s.db.begin().await?;
-    sqlx::query("INSERT INTO users (id, display_name) VALUES ($1, $2)").bind(user_id).bind(&name).execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO users (id, display_name) VALUES ($1, $2)")
+        .bind(user_id)
+        .bind(&name)
+        .execute(&mut *tx)
+        .await?;
     sqlx::query("INSERT INTO player (user_id) VALUES ($1)").bind(user_id).execute(&mut *tx).await?;
     crate::push::insert_default_reminders(&mut tx, user_id).await?;
     insert_passkey(&mut tx, user_id, &pk, &pk_name).await?;
@@ -490,7 +508,11 @@ pub async fn rename_passkey(
 ///
 /// @tag passkeys
 #[rovo]
-pub async fn delete_passkey(State(s): State<AppState>, auth: AuthSession<Uuid>, Path(id): Path<Uuid>) -> ApiResult<StatusCode> {
+pub async fn delete_passkey(
+    State(s): State<AppState>,
+    auth: AuthSession<Uuid>,
+    Path(id): Path<Uuid>,
+) -> ApiResult<StatusCode> {
     let mut tx = s.db.begin().await?;
     let ids: Vec<(Uuid,)> = sqlx::query_as("SELECT id FROM passkeys WHERE user_id = $1 FOR UPDATE")
         .bind(auth.subject)
@@ -565,14 +587,21 @@ pub async fn create_device_link(State(s): State<AppState>, auth: AuthSession<Uui
     let code = b64url(&random_bytes::<18>());
     let expires_at = now() + DEVICE_LINK_TTL;
     // One live link per user.
-    sqlx::query("DELETE FROM device_links WHERE user_id = $1 AND used_at IS NULL").bind(auth.subject).execute(&s.db).await?;
+    sqlx::query("DELETE FROM device_links WHERE user_id = $1 AND used_at IS NULL")
+        .bind(auth.subject)
+        .execute(&s.db)
+        .await?;
     sqlx::query("INSERT INTO device_links (code_hash, user_id, expires_at) VALUES ($1, $2, $3)")
         .bind(code_hash(&code))
         .bind(auth.subject)
         .bind(expires_at)
         .execute(&s.db)
         .await?;
-    Ok(Json(DeviceLink { url: format!("{}/link/{code}", s.config.public_origin()), code, expires_at: fmt_ts(expires_at) }))
+    Ok(Json(DeviceLink {
+        url: format!("{}/link/{code}", s.config.public_origin()),
+        code,
+        expires_at: fmt_ts(expires_at),
+    }))
 }
 
 async fn live_link(db: &PgPool, code: &str) -> ApiResult<(Uuid, String, OffsetDateTime)> {

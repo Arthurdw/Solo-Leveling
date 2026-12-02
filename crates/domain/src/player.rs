@@ -189,10 +189,7 @@ pub fn rank_for(last7: &[Option<CompletedDay>], full_quest_days: u32) -> Rank {
         return Rank::E;
     }
     let days: Vec<&CompletedDay> = last7.iter().flatten().collect();
-    [Rank::A, Rank::B, Rank::C, Rank::D]
-        .into_iter()
-        .find(|&r| days.iter().all(|d| d.meets(r)))
-        .unwrap_or(Rank::E)
+    [Rank::A, Rank::B, Rank::C, Rank::D].into_iter().find(|&r| days.iter().all(|d| d.meets(r))).unwrap_or(Rank::E)
 }
 
 pub const STREAK_TOKEN_EVERY: u32 = 7;
@@ -257,13 +254,30 @@ mod tests {
 
     #[test]
     fn xp_example() {
-        let xp = day_xp(&DayXpInput { objectives_completed: 4, full_quest: true, challenge: true, penalty: false, overflow_reps: 25, overflow_m: 0, streak_before: 14 });
+        let xp = day_xp(&DayXpInput {
+            objectives_completed: 4,
+            full_quest: true,
+            challenge: true,
+            penalty: false,
+            overflow_reps: 25,
+            overflow_m: 0,
+            streak_before: 14,
+        });
         assert_eq!(xp, ((100 + 50 + 30 + 2) as f64 * 1.04).round() as u32);
     }
 
     #[test]
     fn ranks() {
-        let day = |r: u32, run: u32, sets: usize| Some(CompletedDay { targets: vec![(Objective::Pushups, r, sets), (Objective::Situps, r, sets), (Objective::Squats, r, sets), (Objective::Run, run, 0)] });
+        let day = |r: u32, run: u32, sets: usize| {
+            Some(CompletedDay {
+                targets: vec![
+                    (Objective::Pushups, r, sets),
+                    (Objective::Situps, r, sets),
+                    (Objective::Squats, r, sets),
+                    (Objective::Run, run, 0),
+                ],
+            })
+        };
         assert_eq!(rank_for(&vec![day(50, 3000, 10); 7], 0), Rank::D);
         assert_eq!(rank_for(&vec![day(100, 10_000, 5); 7], 0), Rank::A);
         assert_eq!(rank_for(&vec![day(100, 10_000, 10); 7], 0), Rank::B);

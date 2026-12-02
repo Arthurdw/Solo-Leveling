@@ -45,7 +45,8 @@ pub fn set_metrics(sets: &[TimedSet], set_size: u32) -> SetMetrics {
     let first = sets.first().unwrap().started_at;
     let last = sets.iter().map(|s| s.ended_at).max().unwrap();
     let span = (last.as_millisecond() - first.as_millisecond()) as f64 / 1000.0;
-    let best_pace = sets.iter().filter_map(TimedSet::pace).fold(None, |a: Option<f64>, p| Some(a.map_or(p, |a| a.max(p))));
+    let best_pace =
+        sets.iter().filter_map(TimedSet::pace).fold(None, |a: Option<f64>, p| Some(a.map_or(p, |a| a.max(p))));
     let fastest_set = sets
         .iter()
         .filter(|s| s.reps >= set_size.max(1))
