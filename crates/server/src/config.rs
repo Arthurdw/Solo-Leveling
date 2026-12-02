@@ -1,6 +1,7 @@
 use std::net::SocketAddr;
 
 use anyhow::{Context, Result, bail};
+use axum::http::HeaderName;
 use url::Url;
 
 #[derive(Debug, Clone)]
@@ -17,8 +18,10 @@ pub struct Config {
     pub vapid_private_key: Option<String>,
     /// VAPID `sub` claim (a `mailto:` or `https:` URL).
     pub vapid_subject: String,
-    /// Take the client IP from `X-Forwarded-For` (behind a reverse proxy).
+    /// Take the client IP from a proxy header (behind a reverse proxy).
     pub trust_proxy: bool,
+    /// The header that carries the client IP when `trust_proxy` is on. Its first entry is used.
+    pub client_ip_header: HeaderName,
 }
 
 impl Config {
@@ -42,6 +45,12 @@ impl Config {
             let o = origins[0].origin().ascii_serialization();
             if o.starts_with("https://") { o } else { "https://daily-quest.invalid".into() }
         });
+        let client_ip_header = var("CLIENT_IP_HEADER")
+            .as_deref()
+            .unwrap_or("x-forwarded-for")
+            .trim()
+            .parse::<HeaderName>()
+            .context("CLIENT_IP_HEADER")?;
         Ok(Self {
             database_url,
             listen,
@@ -51,6 +60,7 @@ impl Config {
             vapid_private_key: var("VAPID_PRIVATE_KEY"),
             vapid_subject,
             trust_proxy: var("TRUST_PROXY").is_some_and(|v| v == "1" || v == "true"),
+            client_ip_header,
         })
     }
 

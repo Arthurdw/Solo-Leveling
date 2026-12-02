@@ -9,7 +9,7 @@ use std::{
 
 use axum::{
     extract::{ConnectInfo, Request, State},
-    http::{Method, header},
+    http::{HeaderName, Method, header},
     middleware::Next,
     response::{IntoResponse, Response},
 };
@@ -40,12 +40,13 @@ pub async fn origin_check(State(config): State<Arc<Config>>, req: Request, next:
 #[derive(Clone)]
 pub struct Limiter {
     inner: Arc<DefaultKeyedRateLimiter<IpAddr>>,
-    trust_proxy: bool,
+    /// The proxy header holding the client IP; `None` uses the socket address.
+    ip_header: Option<HeaderName>,
 }
 
 impl Limiter {
     /// `burst` requests at once, refilling `per_minute` each minute.
-    pub fn new(burst: u32, per_minute: u32, trust_proxy: bool) -> Self {
+    pub fn new(burst: u32, per_minute: u32, ip_header: Option<HeaderName>) -> Self {
         let quota = Quota::with_period(Duration::from_secs(60) / per_minute.max(1))
             .expect("non-zero period")
             .allow_burst(NonZeroU32::new(burst.max(1)).expect("non-zero"));
@@ -59,14 +60,14 @@ impl Limiter {
                 l.retain_recent();
             }
         });
-        Self { inner, trust_proxy }
+        Self { inner, ip_header }
     }
 
     fn client_ip(&self, req: &Request) -> Option<IpAddr> {
-        if self.trust_proxy
+        if let Some(name) = &self.ip_header
             && let Some(ip) = req
                 .headers()
-                .get("x-forwarded-for")
+                .get(name)
                 .and_then(|v| v.to_str().ok())
                 .and_then(|v| v.split(',').next())
                 .and_then(|v| v.trim().parse().ok())

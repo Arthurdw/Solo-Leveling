@@ -64,6 +64,7 @@ async fn main() -> anyhow::Result<()> {
     let push = Arc::new(Push::init(&db, &config).await?);
     push::spawn_scheduler(db.clone(), push.clone());
 
+    let ip_header = config.trust_proxy.then(|| config.client_ip_header.clone());
     let state = AppState { db, guard: guard.clone(), webauthn, config: config.clone(), push };
 
     let mut api = OpenApi::default();
@@ -80,13 +81,13 @@ async fn main() -> anyhow::Result<()> {
         .route("/device-links/{code}/start", post(auth::device_link_start))
         .route("/device-links/{code}/finish", post(auth::device_link_finish))
         .finish_api(&mut api)
-        .layer(from_fn_with_state(Limiter::new(20, 30, config.trust_proxy), middleware::rate_limit));
+        .layer(from_fn_with_state(Limiter::new(20, 30, ip_header.clone()), middleware::rate_limit));
 
     // Public profiles: unauthenticated reads, rate limited per IP.
     let shared = Router::<AppState>::new()
         .route("/public/profiles/{slug}", get(profile::public_profile))
         .finish_api(&mut api)
-        .layer(from_fn_with_state(Limiter::new(30, 60, config.trust_proxy), middleware::rate_limit));
+        .layer(from_fn_with_state(Limiter::new(30, 60, ip_header), middleware::rate_limit));
 
     let public = Router::<AppState>::new()
         .route("/auth/logout", post(auth::logout))

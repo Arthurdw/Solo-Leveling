@@ -52,6 +52,8 @@ env:
   RP_ORIGIN: https://quest.arthurdw.com
   COOKIE_SECURE: "true"
   TRUST_PROXY: "true"
+  # Cloudflare sets this to the visitor's IP; the rate limiter keys on it.
+  CLIENT_IP_HEADER: CF-Connecting-IP
   RUST_LOG: info,sqlx=warn
 connections:
   - to: postgres
