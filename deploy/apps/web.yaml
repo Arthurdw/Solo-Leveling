@@ -27,7 +27,9 @@ deploy:
   max_unavailable: 0
   rollback_on_failure: true
 domains:
-  - generated: site
+  - domain: quest.arthurdw.com
+    port: 8080
+    dns_target: cname
 http:
   https_redirect: true
   hsts: true
@@ -40,11 +42,8 @@ env:
     lease: daily_quest/app
     output: url
   # The passkey relying party is the host of the first origin. Changing it
-  # later (a custom domain) invalidates every registered passkey.
-  RP_ORIGIN:
-    from: app/web
-    output: hostname
-    format: "https://{}"
+  # later invalidates every registered passkey.
+  RP_ORIGIN: https://quest.arthurdw.com
   COOKIE_SECURE: "true"
   TRUST_PROXY: "true"
   RUST_LOG: info,sqlx=warn
