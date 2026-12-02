@@ -37,9 +37,12 @@ web-build:
 release: web-build
     cargo build -p server --release
 
-# Type-check and lint everything.
+# The same checks CI runs: format, lint, type-check and test.
 check:
-    cargo clippy -p server --all-targets
+    cargo fmt --all --check
+    cargo clippy --workspace --all-targets --locked -- -D warnings
+    cargo test --workspace --locked
+    pnpm --filter web lint
     pnpm --filter web exec tsc -b
 
 # Stop Postgres. Data stays in the dq-pg volume.

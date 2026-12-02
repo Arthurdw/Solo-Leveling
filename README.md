@@ -94,7 +94,7 @@ Open http://localhost:5173. Passkeys work on `localhost` without HTTPS.
 | --- | --- |
 | `just dev` | Postgres, the API (restarts on Rust changes) and Vite with hot reload |
 | `just preview` | Builds the web app once and serves app and API on :3000, like production |
-| `just check` | Clippy and the TypeScript type check |
+| `just check` | The CI checks: rustfmt, clippy, tests, oxlint and the TypeScript type check |
 | `just db-reset` | Drops all local data |
 
 `just --list` shows the rest.
