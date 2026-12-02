@@ -16,9 +16,11 @@ the `germany` cluster, with two apps.
    `daily_quest` database. The server runs its migrations at startup and
    needs to own the schema.
 3. Verify `arthurdw.com` (or just `quest.arthurdw.com`) on the console's
-   Domains page, then add the CNAME the `web` app's domain list shows for
-   `quest.arthurdw.com`. Keep it DNS only (not proxied) in Cloudflare so the
-   certificate can be issued over HTTP.
+   Domains page. The domain is proxied by Cloudflare: in Cloudflare add the
+   proxied CNAME for `quest.arthurdw.com` and the DNS-only
+   `_acme-challenge.quest.arthurdw.com` CNAME that the `web` app's domain list
+   shows, set SSL/TLS to Full (strict), and issue the origin lock key in the
+   console.
 4. The first push builds `web` and serves it on `https://quest.arthurdw.com`.
 
 ## Configuration

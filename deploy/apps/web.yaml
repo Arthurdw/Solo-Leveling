@@ -27,9 +27,15 @@ deploy:
   max_unavailable: 0
   rollback_on_failure: true
 domains:
+  # Proxied by Cloudflare: the certificate is issued over DNS through the
+  # _acme-challenge CNAME the console shows, and the origin lock keeps
+  # requests that skip Cloudflare out.
   - domain: quest.arthurdw.com
     port: 8080
     dns_target: cname
+    behind_proxy: true
+    client_ip_header: CF-Connecting-IP
+    origin_lock: true
 http:
   https_redirect: true
   hsts: true
