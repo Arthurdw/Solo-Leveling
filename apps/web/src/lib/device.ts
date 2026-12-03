@@ -139,6 +139,83 @@ export function bell(freq = 880, gain = 0.3) {
   }
 }
 
+function play(score: (audio: AudioContext, t: number) => void) {
+  if (!soundOn()) return
+  try {
+    const audio = ctx()
+    if (audio) score(audio, audio.currentTime)
+  } catch {
+    // no audio
+  }
+}
+
+/** One enveloped note starting at `t`. */
+function note(audio: AudioContext, t: number, freq: number, ms: number, gain: number, type: OscillatorType = "sine") {
+  const osc = audio.createOscillator()
+  const g = audio.createGain()
+  osc.type = type
+  osc.frequency.value = freq
+  g.gain.setValueAtTime(0.0001, t)
+  g.gain.exponentialRampToValueAtTime(gain, t + 0.006)
+  g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000)
+  osc.connect(g).connect(audio.destination)
+  osc.start(t)
+  osc.stop(t + ms / 1000 + 0.03)
+}
+
+/** The app's sound palette. All of it respects the mute switch. */
+export const sfx = {
+  /** A counted rep. */
+  tick: () => play((a, t) => note(a, t, 1760, 50, 0.07, "triangle")),
+  /** One second of a countdown; the last three are louder and higher. */
+  count: (n: number) => play((a, t) => note(a, t, n <= 3 ? 660 : 520, 150, n <= 3 ? 0.24 : 0.16)),
+  /** Zero: the set starts. */
+  go: () =>
+    play((a, t) => {
+      note(a, t, 990, 420, 0.28)
+      note(a, t, 1485, 300, 0.1)
+    }),
+  /** The set's planned reps are reached. */
+  target: () =>
+    play((a, t) => {
+      note(a, t, 1175, 110, 0.14, "triangle")
+      note(a, t + 0.07, 1568, 180, 0.14, "triangle")
+    }),
+  /** Set stopped. */
+  stop: () =>
+    play((a, t) => {
+      note(a, t, 880, 90, 0.15)
+      note(a, t + 0.08, 660, 160, 0.13)
+    }),
+  /** Something logged. */
+  saved: () =>
+    play((a, t) => {
+      note(a, t, 784, 110, 0.13, "triangle")
+      note(a, t + 0.08, 1175, 220, 0.13, "triangle")
+    }),
+  /** A log undone or removed. */
+  undo: () =>
+    play((a, t) => {
+      note(a, t, 660, 90, 0.1, "triangle")
+      note(a, t + 0.07, 440, 160, 0.1, "triangle")
+    }),
+  /** A daily goal met: a rising arpeggio that lands on a bell. */
+  goal: () => {
+    play((a, t) => {
+      ;[523.25, 659.25, 783.99].forEach((f, i) => note(a, t + i * 0.09, f, 240, 0.17, "triangle"))
+    })
+    setTimeout(() => bell(1046.5, 0.28), 270)
+  },
+  /** A System window: level up, rank up, streaks. */
+  system: () =>
+    play((a, t) => {
+      ;[392, 587.33, 783.99, 1174.66, 1567.98].forEach((f, i) => note(a, t + i * 0.06, f, 500 - i * 50, 0.1, "sine"))
+      note(a, t, 196, 900, 0.12, "triangle")
+    }),
+  /** Small UI confirmation (sound turned on). */
+  blip: () => play((a, t) => note(a, t, 880, 80, 0.15)),
+}
+
 /** Unlock audio inside a user gesture so later beeps work on iOS. */
 export function primeAudio() {
   try {

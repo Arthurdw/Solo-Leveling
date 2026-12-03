@@ -5,6 +5,16 @@ import { api, errorMessage } from "@/api/client"
 import { useReminders } from "@/api/queries"
 import { keys, queryClient } from "@/api/query-client"
 import type { Reminder, ReminderKind } from "@/api/types"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -89,6 +99,83 @@ export function PushControl({ compact = false }: { compact?: boolean }) {
         </Button>
       )}
     </div>
+  )
+}
+
+const ASKED_KEY = "dq-push-asked"
+const ASK_AGAIN_MS = 7 * 24 * 60 * 60 * 1000
+
+function askedRecently(): boolean {
+  try {
+    const at = Number(localStorage.getItem(ASKED_KEY))
+    return at > 0 && Date.now() - at < ASK_AGAIN_MS
+  } catch {
+    return false
+  }
+}
+
+function markAsked() {
+  try {
+    localStorage.setItem(ASKED_KEY, String(Date.now()))
+  } catch {
+    // private mode
+  }
+}
+
+/**
+ * After sign-up or sign-in: if this device could get notifications but
+ * doesn't yet, ask once. "Not now" waits a week before asking again.
+ */
+export function NotifyPrompt() {
+  const [open, setOpen] = useState(false)
+
+  useEffect(() => {
+    if (askedRecently()) return
+    let cancelled = false
+    // Let the page settle, and wait out any System window that's showing.
+    const t = setInterval(() => {
+      if (document.querySelector('[aria-modal="true"]')) return
+      clearInterval(t)
+      void pushState()
+        .then((s) => !cancelled && s === "off" && setOpen(true))
+        .catch(() => {})
+    }, 1500)
+    return () => {
+      cancelled = true
+      clearInterval(t)
+    }
+  }, [])
+
+  const enable = async () => {
+    markAsked()
+    try {
+      const s = await enablePush()
+      if (s === "on") toast.success("Notifications on. Set the times in Settings.")
+      else if (s === "denied") toast.error("Notifications are blocked. Allow them in your browser's site settings.")
+    } catch (e) {
+      toast.error("Couldn't turn on notifications", { description: errorMessage(e) })
+    }
+  }
+
+  return (
+    <AlertDialog open={open} onOpenChange={(o) => !o && (markAsked(), setOpen(false))}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle className="flex items-center gap-2">
+            <BellRing className="size-5 text-arc" />
+            Turn on reminders?
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            Get a nudge when the day's quest arrives and a warning before the reset if it isn't done. You choose the
+            times in Settings.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Not now</AlertDialogCancel>
+          <AlertDialogAction onClick={() => void enable()}>Turn on</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }
 

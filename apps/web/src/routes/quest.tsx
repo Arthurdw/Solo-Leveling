@@ -15,7 +15,8 @@ import { HoldTimer, type HoldSpec } from "@/components/quest/hold-timer"
 import { QuestPanel } from "@/components/quest/quest-panel"
 import { RepSheet, RunSheet } from "@/components/quest/sheets"
 import { TaskCard } from "@/components/quest/task-card"
-import { TimedSet, type TimedSetSpec } from "@/components/quest/timed-set"
+import { taskOverlay } from "@/components/quest/task-overlay"
+import { type NextTask, type SetProgress, TimedSet, type TimedSetSpec } from "@/components/quest/timed-set"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,6 +32,7 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useNow } from "@/lib/device"
 import { addDays, OBJECTIVE_LABEL, plural } from "@/lib/format"
+import { nextSet } from "@/lib/log"
 import { receiveDay } from "@/lib/outbox"
 
 type Overlay = { kind: "timed"; spec: TimedSetSpec } | { kind: "hold"; spec: HoldSpec } | null
@@ -63,6 +65,39 @@ export function QuestPage() {
   const sheetDay = sheet ? (sheet.date === today.date ? today : yesterday) : undefined
   const sheetObjective = sheetDay?.objectives.find((o) => o.objective === sheet?.objective)
   const closeSheet = (open: boolean) => !open && setSheet(null)
+
+  // The open timed set follows its day live: totals for the goal check, and what's left to do next.
+  const timedDay =
+    overlay?.kind === "timed" ? (overlay.spec.date === today.date ? today : yesterday) : undefined
+  const nextAfter = (day: QuestDay, spec: TimedSetSpec): NextTask | null => {
+    const current = (kind: string, ref: string) => spec.kind === kind && spec.ref === ref
+    for (const o of day.objectives) {
+      if (!o.active || o.disabled || o.complete || current("objective", o.objective)) continue
+      const label = OBJECTIVE_LABEL[o.objective]
+      return {
+        label,
+        open:
+          o.objective === "run"
+            ? () => {
+                setOverlay(null)
+                setSheet({ date: day.date, objective: o.objective })
+              }
+            : () =>
+                setOverlay({
+                  kind: "timed",
+                  spec: { date: day.date, kind: "objective", ref: o.objective, label, target: nextSet(o.sets, o.done) },
+                }),
+      }
+    }
+    for (const [kind, task] of [
+      ["penalty", day.penalty],
+      ["challenge", day.challenge],
+    ] as const) {
+      if (!task || task.complete || current(kind, task.slug)) continue
+      return { label: task.name, open: () => setOverlay(taskOverlay(day, task, kind)) }
+    }
+    return null
+  }
 
   return (
     <div className="flex flex-col gap-4 pt-3 lg:grid lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start lg:gap-6 lg:pt-2">
@@ -157,13 +192,30 @@ export function QuestPage() {
       {/* Portalled: the page's entry animation leaves a transform that would trap a fixed overlay. */}
       {overlay?.kind === "timed" &&
         createPortal(
-          <TimedSet spec={overlay.spec} restSeconds={me.settings.rest_timer_seconds} onClose={() => setOverlay(null)} />,
+          <TimedSet
+            key={`${overlay.spec.kind}:${overlay.spec.ref}`}
+            spec={overlay.spec}
+            restSeconds={me.settings.rest_timer_seconds}
+            autoStart={me.settings.auto_start_sets ?? true}
+            progress={timedDay && progressOf(timedDay, overlay.spec)}
+            next={timedDay?.editable ? nextAfter(timedDay, overlay.spec) : null}
+            onClose={() => setOverlay(null)}
+          />,
           document.body,
         )}
       {overlay?.kind === "hold" &&
         createPortal(<HoldTimer spec={overlay.spec} onClose={() => setOverlay(null)} />, document.body)}
     </div>
   )
+}
+
+function progressOf(day: QuestDay, spec: TimedSetSpec): SetProgress | undefined {
+  if (spec.kind === "objective") {
+    const o = day.objectives.find((x) => x.objective === spec.ref)
+    return o && { done: o.done, target: o.target, sets: o.sets }
+  }
+  const task = spec.kind === "penalty" ? day.penalty : spec.kind === "challenge" ? day.challenge : null
+  return task?.slug === spec.ref ? { done: task.done, target: task.target } : undefined
 }
 
 function PlayerStrip({ me }: { me: Me }) {

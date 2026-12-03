@@ -41,6 +41,13 @@ pub struct Settings {
     /// `pullup_bar` | `wall` | `free_weights` | `bench`
     pub equipment: Vec<String>,
     pub rest_timer_seconds: i32,
+    /// Start the next timed set when the rest timer runs out.
+    #[serde(default = "default_true")]
+    pub auto_start_sets: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 #[derive(Serialize, JsonSchema)]
@@ -88,6 +95,7 @@ struct UserRow {
     penalty_mode: String,
     equipment: Vec<String>,
     rest_timer_seconds: i32,
+    auto_start_sets: bool,
     onboarded_at: Option<OffsetDateTime>,
     created_at: OffsetDateTime,
 }
@@ -133,7 +141,7 @@ pub async fn load_player(db: &PgPool, user_id: Uuid) -> ApiResult<PlayerRow> {
 
 async fn load_user(db: &PgPool, user_id: Uuid) -> ApiResult<UserRow> {
     sqlx::query_as(
-        "SELECT id, display_name, timezone, reset_hour, units, penalty_mode, equipment, rest_timer_seconds, onboarded_at, created_at
+        "SELECT id, display_name, timezone, reset_hour, units, penalty_mode, equipment, rest_timer_seconds, auto_start_sets, onboarded_at, created_at
          FROM users WHERE id = $1",
     )
     .bind(user_id)
@@ -151,6 +159,7 @@ fn settings_of(u: &UserRow) -> Settings {
         penalty_mode: u.penalty_mode.clone(),
         equipment: u.equipment.clone(),
         rest_timer_seconds: u.rest_timer_seconds,
+        auto_start_sets: u.auto_start_sets,
     }
 }
 
@@ -317,7 +326,7 @@ pub async fn put_settings(
     let mut tx = s.db.begin().await?;
     sqlx::query(
         "UPDATE users SET display_name = $2, timezone = $3, units = $4, reset_hour = $5, penalty_mode = $6, equipment = $7,
-         rest_timer_seconds = $8 WHERE id = $1",
+         rest_timer_seconds = $8, auto_start_sets = $9 WHERE id = $1",
     )
     .bind(auth.subject)
     .bind(&name)
@@ -327,6 +336,7 @@ pub async fn put_settings(
     .bind(&b.penalty_mode)
     .bind(&equipment)
     .bind(b.rest_timer_seconds)
+    .bind(b.auto_start_sets)
     .execute(&mut *tx)
     .await?;
     crate::push::realign_reminders(&mut tx, auth.subject).await?;

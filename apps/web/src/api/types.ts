@@ -33,6 +33,8 @@ export interface Settings {
   penalty_mode: PenaltyMode
   equipment: Equipment[]
   rest_timer_seconds: number
+  /** Start the next timed set when the rest timer runs out. */
+  auto_start_sets: boolean
 }
 
 export interface PlayerSummary {

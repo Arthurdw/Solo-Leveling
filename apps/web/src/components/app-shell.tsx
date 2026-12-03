@@ -4,6 +4,7 @@ import { BarChart3, CloudOff, Crosshair, Settings, Trophy, UserRound } from "luc
 import { pendingStore } from "@/lib/outbox"
 import { cn } from "@/lib/utils"
 import { InstallBanner } from "./install-app"
+import { NotifyPrompt } from "./reminders"
 import { SystemEvents } from "./system-events"
 
 const TABS = [
@@ -61,6 +62,7 @@ export function AppShell() {
         </main>
       </div>
       <SystemEvents />
+      <NotifyPrompt />
       <nav
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-frame bg-void/95 pb-safe backdrop-blur lg:hidden"

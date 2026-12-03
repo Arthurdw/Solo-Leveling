@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils"
 import type { HoldSpec } from "./hold-timer"
 import { EntryList } from "./sheets"
 import type { TimedSetSpec } from "./timed-set"
+import { taskOverlay } from "./task-overlay"
 
 const TYPE_HINT: Record<TaskState["type"], string> = {
   reps: "Reps, any number of sets",
@@ -72,6 +73,12 @@ export function TaskCard({
     }
   }
 
+  const start = () => {
+    const o = taskOverlay(day, task, kind)
+    if (o.kind === "timed") onTimedSet(o.spec)
+    else onHold(o.spec)
+  }
+
   const canReroll =
     !penalty && editable && "rerolls_left" in task && task.rerolls_left > 0 && task.done === 0 && !task.complete
 
@@ -113,9 +120,7 @@ export function TaskCard({
             <Button
               className="w-full"
               variant={penalty ? "destructive" : "default"}
-              onClick={() =>
-                onTimedSet({ date: day.date, kind, ref: task.slug, label, target: task.target, trial: true })
-              }
+              onClick={start}
             >
               <Timer />
               Start time trial
@@ -124,9 +129,7 @@ export function TaskCard({
             <Button
               className="w-full"
               variant={penalty ? "destructive" : "default"}
-              onClick={() =>
-                onHold({ date: day.date, kind, ref: task.slug, label, target: task.target, done: task.done })
-              }
+              onClick={start}
             >
               <Timer />
               {task.done > 0 ? "Start another hold" : task.type === "timer" ? "Start timer" : "Start hold"}
@@ -138,15 +141,7 @@ export function TaskCard({
               </Button>
               <Button
                 variant="secondary"
-                onClick={() =>
-                  onTimedSet({
-                    date: day.date,
-                    kind,
-                    ref: task.slug,
-                    label,
-                    target: remaining > 0 ? Math.min(remaining, 25) : 10,
-                  })
-                }
+                onClick={start}
               >
                 <Timer />
                 Timed set

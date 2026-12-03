@@ -50,7 +50,7 @@ import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import { saveSnapshot } from "@/lib/db"
-import { useNow } from "@/lib/device"
+import { primeAudio, setSoundOn, sfx, soundOn, useNow } from "@/lib/device"
 import {
   distance,
   distanceUnit,
@@ -104,12 +104,42 @@ export function SettingsPage() {
             <Sessions />
             <section>
               <SectionHeading>App</SectionHeading>
-              <InstallApp />
+              <div className="space-y-4">
+                <SoundSetting />
+                <InstallApp />
+              </div>
             </section>
             <Account me={me} />
           </div>
         </div>
       </div>
+    </div>
+  )
+}
+
+/** Sound effects are a per-device choice, saved straight away. */
+function SoundSetting() {
+  const [on, setOn] = useState(soundOn)
+  return (
+    <div className="panel flex items-center justify-between gap-4 p-4">
+      <div className="min-w-0">
+        <label htmlFor="s-sound" className="block text-frost">
+          Sound effects
+        </label>
+        <p className="text-sm text-haze">Countdowns, reps, logs and level-ups. On this device.</p>
+      </div>
+      <Switch
+        id="s-sound"
+        checked={on}
+        onCheckedChange={(next) => {
+          setSoundOn(next)
+          setOn(next)
+          if (next) {
+            primeAudio()
+            sfx.blip()
+          }
+        }}
+      />
     </div>
   )
 }
@@ -129,11 +159,13 @@ const hourLabel = (h: number) =>
 
 function ProfileForm({ me }: { me: Me }) {
   const qc = useQueryClient()
-  const [draft, setDraft] = useState<Settings>(me.settings)
+  // A cached profile from before auto-start existed lacks the field; it defaults on.
+  const current: Settings = { ...me.settings, auto_start_sets: me.settings.auto_start_sets ?? true }
+  const [draft, setDraft] = useState<Settings>(current)
   const [busy, setBusy] = useState(false)
   const zones = useState(timezones)[0]
 
-  const dirty = JSON.stringify(draft) !== JSON.stringify(me.settings)
+  const dirty = JSON.stringify(draft) !== JSON.stringify(current)
   const nameValid = draft.display_name.trim().length > 0 && draft.display_name.trim().length <= 40
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setDraft((d) => ({ ...d, [k]: v }))
   const toggleEquipment = (e: Equipment) =>
@@ -219,6 +251,24 @@ function ProfileForm({ me }: { me: Me }) {
             options={restOptions}
           />
         </Field>
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <label htmlFor="s-autostart" className="block text-sm font-medium text-frost">
+              Start the next set automatically
+            </label>
+            <p className="text-xs text-haze">
+              {draft.rest_timer_seconds > 0
+                ? "When the rest runs out, after a 5-second countdown. Not once an item's goal for the day is met."
+                : "Needs a rest timer."}
+            </p>
+          </div>
+          <Switch
+            id="s-autostart"
+            checked={draft.auto_start_sets && draft.rest_timer_seconds > 0}
+            disabled={draft.rest_timer_seconds === 0}
+            onCheckedChange={(on) => set("auto_start_sets", on)}
+          />
+        </div>
         <fieldset className="space-y-2">
           <legend className="mb-1.5 text-sm font-medium text-frost">When a quest is missed</legend>
           <div role="radiogroup" aria-label="When a quest is missed" className="space-y-2">

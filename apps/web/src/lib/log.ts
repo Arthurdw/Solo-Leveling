@@ -1,7 +1,7 @@
 import { toast } from "sonner"
 import { keys, queryClient } from "@/api/query-client"
 import type { LogEntry, LogInput, Objective, QuestDay } from "@/api/types"
-import { vibrate } from "./device"
+import { sfx, vibrate } from "./device"
 import { queueLog, undoLog } from "./outbox"
 
 /**
@@ -22,15 +22,23 @@ export async function logEntry(
   }
   const { id } = await queueLog(date, full)
   vibrate(12)
+  sfx.saved()
   toast.success(message, {
     duration: 5000,
-    action: { label: "Undo", onClick: () => void undoLog(date, id) },
+    action: {
+      label: "Undo",
+      onClick: () => {
+        sfx.undo()
+        void undoLog(date, id)
+      },
+    },
   })
   return id
 }
 
 export async function removeEntry(date: string, id: string) {
   await undoLog(date, id)
+  sfx.undo()
   toast("Entry removed")
 }
 

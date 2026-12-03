@@ -6,7 +6,7 @@ import { useToday } from "@/api/queries"
 import { keys, queryClient } from "@/api/query-client"
 import type { QuestDay, SystemEvent, SystemEventKind } from "@/api/types"
 import { Button } from "@/components/ui/button"
-import { vibrate } from "@/lib/device"
+import { sfx, vibrate } from "@/lib/device"
 import { celebrate, DecodeText } from "./fx"
 import { SysTitle, SysWindow } from "./hud"
 
@@ -73,6 +73,7 @@ function SystemMessage({ event, onClose }: { event: SystemEvent; onClose: () => 
   const panel = useRef<HTMLDivElement>(null)
   useEffect(() => {
     vibrate([30, 60, 30, 60, 120])
+    sfx.system()
     // Let the window finish opening, then light it up.
     const t = setTimeout(() => {
       const r = panel.current?.getBoundingClientRect()

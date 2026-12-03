@@ -4,7 +4,7 @@ import { Volume2, VolumeX, X } from "lucide-react"
 import type { LogKind } from "@/api/types"
 import { SysTitle } from "@/components/hud"
 import { Button } from "@/components/ui/button"
-import { beep, bell, primeAudio, setSoundOn, soundOn, useNow, useWakeLock, vibrate } from "@/lib/device"
+import { primeAudio, setSoundOn, sfx, soundOn, useNow, useWakeLock, vibrate } from "@/lib/device"
 import { clock } from "@/lib/format"
 import { logEntry } from "@/lib/log"
 import { cn } from "@/lib/utils"
@@ -54,7 +54,7 @@ export function HoldTimer({ spec, onClose }: { spec: HoldSpec; onClose: () => vo
     if (phase.name !== "countdown") return
     const left = Math.ceil((phase.goAt - now) / 1000)
     if (left <= 0) {
-      beep(990, 320, 0.3)
+      sfx.go()
       vibrate(120)
       lastBeep.current = null
       // The countdown ends on the clock, not on a user event.
@@ -62,7 +62,7 @@ export function HoldTimer({ spec, onClose }: { spec: HoldSpec; onClose: () => vo
       setPhase({ name: "holding", startedAt: phase.goAt })
     } else if (lastBeep.current !== left) {
       lastBeep.current = left
-      beep(660, 140, 0.22)
+      sfx.count(left)
       vibrate(40)
     }
   }, [phase, now])
@@ -74,7 +74,7 @@ export function HoldTimer({ spec, onClose }: { spec: HoldSpec; onClose: () => vo
     if (phase.name !== "holding") return
     if (reached && !announced.current) {
       announced.current = true
-      bell(880)
+      sfx.goal()
       vibrate([180, 80, 180, 80, 360])
       // oxlint-disable-next-line react/set-state-in-effect
       setFlash((n) => n + 1)
@@ -83,7 +83,7 @@ export function HoldTimer({ spec, onClose }: { spec: HoldSpec; onClose: () => vo
     const left = Math.ceil(remaining)
     if (!announced.current && left <= 3 && left >= 1 && lastTick.current !== left) {
       lastTick.current = left
-      beep(520, 90, 0.18)
+      sfx.count(left)
     }
   }, [phase.name, reached, remaining])
 
@@ -101,7 +101,7 @@ export function HoldTimer({ spec, onClose }: { spec: HoldSpec; onClose: () => vo
     setSound(on)
     if (on) {
       primeAudio()
-      beep(880, 80, 0.15)
+      sfx.blip()
     }
   }
 
