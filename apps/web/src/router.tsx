@@ -39,7 +39,12 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
       <Outlet />
       <FxLayer />
       <StepUpDialog />
-      <Toaster position="top-center" offset={{ top: "calc(env(safe-area-inset-top) + 12px)" }} />
+      {/* Sonner uses `mobileOffset` below 600px wide; both must clear the status bar. */}
+      <Toaster
+        position="top-center"
+        offset={{ top: "calc(env(safe-area-inset-top) + 12px)" }}
+        mobileOffset={{ top: "calc(env(safe-area-inset-top) + 8px)" }}
+      />
     </>
   ),
   errorComponent: RouteError,
