@@ -63,7 +63,7 @@ export function AppShell() {
       <SystemEvents />
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-frame bg-void/95 pb-safe backdrop-blur lg:hidden"
+        className="tabbar fixed inset-x-0 bottom-0 z-40 border-t border-frame bg-void/95 pb-safe backdrop-blur lg:hidden"
       >
         <ul className="mx-auto grid h-(--tabbar-h) max-w-md grid-cols-5">
           {TABS.map(({ to, label, icon: Icon }) => (
