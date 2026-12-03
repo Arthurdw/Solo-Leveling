@@ -3,6 +3,7 @@ import { Link, Outlet, useRouterState } from "@tanstack/react-router"
 import { BarChart3, CloudOff, Crosshair, Settings, Trophy, UserRound } from "lucide-react"
 import { pendingStore } from "@/lib/outbox"
 import { cn } from "@/lib/utils"
+import { InstallBanner } from "./install-app"
 import { SystemEvents } from "./system-events"
 
 const TABS = [
@@ -55,6 +56,7 @@ export function AppShell() {
       <div className="mx-auto max-w-md sm:max-w-2xl lg:max-w-5xl lg:px-6">
         <SyncBanner />
         <main key={path} className="page-in px-4 pt-safe max-lg:pb-tabbar lg:pt-6 lg:pb-16">
+          <InstallBanner />
           <Outlet />
         </main>
       </div>
