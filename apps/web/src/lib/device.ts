@@ -162,25 +162,6 @@ export function isStandalone(): boolean {
   )
 }
 
-/**
- * Gives the iPhone home-screen app the true screen height as `--app-h` (see
- * `.tabbar` in index.css). iOS reports `screen` in portrait whatever the
- * orientation, so swap the sides in landscape.
- */
-export function fixIOSAppViewport() {
-  if (!/iPhone|iPod/.test(navigator.userAgent) || !isStandalone()) return
-  const root = document.documentElement
-  const set = () => {
-    const landscape = window.matchMedia("(orientation: landscape)").matches
-    const h = landscape ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height)
-    root.style.setProperty("--app-h", `${h}px`)
-  }
-  set()
-  root.dataset.iosApp = ""
-  window.addEventListener("resize", set)
-  window.addEventListener("orientationchange", set)
-}
-
 export function isIOS(): boolean {
   return /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)

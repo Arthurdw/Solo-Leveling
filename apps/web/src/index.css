@@ -153,17 +153,6 @@
   letter-spacing: -0.02em;
 }
 
-/*
- * iOS home-screen app: on a cold launch WebKit sizes the layout viewport
- * short by the status bar until the first scroll, so a `bottom: 0` tab bar
- * floats about a centimetre too high. There, pin it from the top against
- * the real screen height instead (set in lib/device.ts).
- */
-html[data-ios-app] .tabbar {
-  top: calc(var(--app-h) - var(--tabbar-h) - var(--safe-bottom));
-  bottom: auto;
-}
-
 @utility pt-safe {
   padding-top: var(--safe-top);
 }
