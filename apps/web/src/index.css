@@ -153,6 +153,34 @@
   letter-spacing: -0.02em;
 }
 
+/*
+ * iPhone home-screen app (html[data-ios-app], set in lib/device.ts). On a cold
+ * launch iOS 26 sizes the viewport one status bar short until the first
+ * scroll and clips fixed content at that edge, so a `fixed bottom-0` tab bar
+ * floats a centimetre high. There the shell is a screen-tall frame: the page
+ * scrolls inside it and the tab bar is anchored to the frame, not the viewport.
+ */
+html[data-ios-app]:has(.app-frame),
+html[data-ios-app]:has(.app-frame) body {
+  height: var(--app-h);
+  min-height: 0;
+  overflow: hidden;
+}
+html[data-ios-app] .app-frame {
+  position: relative;
+  height: var(--app-h);
+  min-height: 0;
+  overflow: hidden;
+}
+html[data-ios-app] .app-scroll {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+html[data-ios-app] .tabbar {
+  position: absolute;
+}
+
 @utility pt-safe {
   padding-top: var(--safe-top);
 }

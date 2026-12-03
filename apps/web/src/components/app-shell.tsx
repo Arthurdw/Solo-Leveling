@@ -37,7 +37,7 @@ function SyncBanner() {
   return (
     <div
       role="status"
-      className="sticky top-0 z-30 flex items-center justify-center gap-2 border-b border-frame bg-abyss/95 px-4 pt-[calc(var(--safe-top)+6px)] pb-1.5 text-xs text-haze backdrop-blur"
+      className="sticky top-0 z-30 flex items-center justify-center gap-2 border-b border-frame bg-abyss/95 px-4 pt-[calc(var(--safe-top)+6px)] pb-1.5 text-xs text-haze"
     >
       <CloudOff className="size-3.5" />
       {online
@@ -52,20 +52,23 @@ function SyncBanner() {
 export function AppShell() {
   const path = useRouterState({ select: (s) => s.location.pathname })
   return (
-    <div className="min-h-dvh lg:pl-60">
+    <div className="app-frame min-h-dvh lg:pl-60">
       <SideRail />
-      <div className="mx-auto max-w-md sm:max-w-2xl lg:max-w-5xl lg:px-6">
-        <SyncBanner />
-        <main key={path} className="page-in px-4 pt-safe max-lg:pb-tabbar lg:pt-6 lg:pb-16">
-          <InstallBanner />
-          <Outlet />
-        </main>
+      {/* The page scrolls in here, not on the document, in the iPhone app (see index.css). */}
+      <div id="app-scroll" data-scroll-restoration-id="app" className="app-scroll">
+        <div className="mx-auto max-w-md sm:max-w-2xl lg:max-w-5xl lg:px-6">
+          <SyncBanner />
+          <main key={path} className="page-in px-4 pt-safe max-lg:pb-tabbar lg:pt-6 lg:pb-16">
+            <InstallBanner />
+            <Outlet />
+          </main>
+        </div>
       </div>
       <SystemEvents />
       <NotifyPrompt />
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-frame bg-void/95 pb-safe backdrop-blur lg:hidden"
+        className="tabbar fixed inset-x-0 bottom-0 z-40 border-t border-frame bg-void/95 pb-safe backdrop-blur lg:hidden"
       >
         <ul className="mx-auto grid h-(--tabbar-h) max-w-md grid-cols-5">
           {TABS.map(({ to, label, icon: Icon }) => (

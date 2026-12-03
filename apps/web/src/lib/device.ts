@@ -239,6 +239,27 @@ export function isStandalone(): boolean {
   )
 }
 
+/**
+ * Marks the iPhone home-screen app and gives it the true screen height as
+ * `--app-h`. On a cold launch iOS 26 lays such an app out one status bar
+ * short until the first scroll, and clips fixed content at that short edge,
+ * so there the shell is a screen-tall frame that scrolls inside (index.css).
+ * iOS reports `screen` in portrait whatever the orientation.
+ */
+export function markIOSApp() {
+  if (!/iPhone|iPod/.test(navigator.userAgent) || !isStandalone()) return
+  const root = document.documentElement
+  const set = () => {
+    const landscape = window.matchMedia("(orientation: landscape)").matches
+    const h = landscape ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height)
+    root.style.setProperty("--app-h", `${h}px`)
+  }
+  set()
+  root.dataset.iosApp = ""
+  window.addEventListener("resize", set)
+  window.addEventListener("orientationchange", set)
+}
+
 export function isIOS(): boolean {
   return /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)

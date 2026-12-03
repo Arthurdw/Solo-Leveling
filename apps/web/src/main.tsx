@@ -6,7 +6,7 @@ import { toast } from "sonner"
 import { setAuthHooks } from "@/api/client"
 import { queryClient } from "@/api/query-client"
 import { startAppUpdates } from "@/lib/app-update"
-import { captureInstallPrompt } from "@/lib/device"
+import { captureInstallPrompt, markIOSApp } from "@/lib/device"
 import { startOutbox } from "@/lib/outbox"
 import { forgetUser } from "@/lib/session"
 import { requestStepUp } from "@/lib/stepup"
@@ -26,6 +26,7 @@ setAuthHooks({
 })
 
 captureInstallPrompt()
+markIOSApp()
 startOutbox()
 
 const updates = startAppUpdates()
